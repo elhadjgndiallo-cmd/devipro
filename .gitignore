@@ -1,0 +1,29 @@
+# Fichiers système
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDEs
+.vscode/
+*.iml
+
+# Logs
+*.log
+logs/
+
+# Fichiers temporaires
+*.tmp
+*.bak
+*.old
+
+# Environnement
+.env
+.env.local
+.env.*.local
+
+# Documentation temporaire
+TODO.md
+NOTES.md
+TEMP*.md

@@ -6,10 +6,12 @@ import psycopg2
 from psycopg2 import sql
 
 # Configuration de connexion (superutilisateur)
+import os
+
 SUPERUSER_CONFIG = {
     'dbname': 'devipro',
     'user': 'postgres',  # Changez si nécessaire
-    'password': 'postgres',  # Entrez le mot de passe du superutilisateur
+    'password': os.environ.get('POSTGRES_PASSWORD', 'changeme'),  # Utilisez variable d'environnement
     'host': 'localhost',
     'port': '5432'
 }

@@ -6,10 +6,12 @@ import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
 # Configuration de connexion (superutilisateur)
+import os
+
 SUPERUSER_CONFIG = {
     'dbname': 'postgres',
     'user': 'postgres',
-    'password': 'Admin123',
+    'password': os.environ.get('POSTGRES_PASSWORD', 'changeme'),  # Utilisez variable d'environnement
     'host': 'localhost',
     'port': '5432'
 }
