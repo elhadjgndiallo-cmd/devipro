@@ -54,7 +54,7 @@ class _SignupScreenState extends State<SignupScreen> {
         (route) => false,
       );
     } catch (e) {
-      setState(() => _error = "Impossible de créer le compte. Cet email est peut-être déjà utilisé.");
+      setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }

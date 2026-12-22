@@ -39,3 +39,17 @@ class Invoice(models.Model):
     @property
     def balance_due(self):
         return self.total - self.amount_paid
+
+    def refresh_status(self):
+        paid = self.amount_paid
+        if paid <= 0:
+            self.status = self.Status.UNPAID
+        elif paid < self.total:
+            self.status = self.Status.PARTIAL
+        else:
+            self.status = self.Status.PAID
+            quote = self.quote
+            if quote.status != quote.Status.PAID:
+                quote.status = quote.Status.PAID
+                quote.save(update_fields=["status"])
+        self.save(update_fields=["status"])

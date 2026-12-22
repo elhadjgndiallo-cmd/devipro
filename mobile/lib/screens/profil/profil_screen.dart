@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../auth/login_screen.dart';
 import '../catalogue/catalogue_screen.dart';
+import 'company_edit_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
   final VoidCallback onEnterAdmin;
@@ -15,11 +17,49 @@ class ProfilScreen extends StatefulWidget {
 }
 
 class _ProfilScreenState extends State<ProfilScreen> {
-  bool _adminMode = false;
+  bool _isStaff = false;
+  CompanyProfile _company = const CompanyProfile();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      await ApiService.instance.me();
+      final raw = await ApiService.instance.myCompany();
+      if (!mounted) return;
+      CompanyProfile company = _company;
+      if (raw is Map) {
+        final c = CompanyProfile.fromJson(Map<String, dynamic>.from(raw));
+        company = CompanyProfile(
+          id: c.id,
+          companyName: c.companyName,
+          logoUrl: ApiService.instance.resolveMedia(c.logoUrl),
+          address: c.address,
+          phone: c.phone,
+          email: c.email,
+          rccmNif: c.rccmNif,
+          currency: c.currency,
+          brandColor: c.brandColor,
+          accentColor: c.accentColor,
+          docShape: c.docShape,
+          ownerName: c.ownerName,
+        );
+      }
+      setState(() {
+        _isStaff = ApiService.instance.isStaff;
+        _company = company;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isStaff = ApiService.instance.isStaff);
+    }
+  }
 
   Future<void> _logout() async {
-    // Sécurité : on invalide les tokens stockés localement (accès et
-    // rafraîchissement) avant de renvoyer l'utilisateur vers la connexion.
     await ApiService.instance.logout();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -30,6 +70,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = colorFromHex(_company.brandColor);
+    final accent = colorFromHex(_company.accentColor, fallback: AppColors.gold);
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -44,52 +86,59 @@ class _ProfilScreenState extends State<ProfilScreen> {
           Container(
             margin: const EdgeInsets.fromLTRB(20, 8, 20, 18),
             padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(AppRadius.lg)),
+            decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(AppRadius.lg)),
             child: Column(
               children: [
                 Container(
                   width: 64,
                   height: 64,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(16)),
-                  child: Text('M', style: AppFonts.display(size: 22, weight: FontWeight.w700, color: AppColors.navy)),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(16)),
+                  child: _company.logoUrl.isNotEmpty
+                      ? Image.network(_company.logoUrl, width: 64, height: 64, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Text(_company.initials,
+                              style: AppFonts.display(size: 22, weight: FontWeight.w700, color: brand)))
+                      : Text(_company.initials, style: AppFonts.display(size: 22, weight: FontWeight.w700, color: brand)),
                 ),
                 const SizedBox(height: 10),
-                Text('MEDO SARL', style: AppFonts.display(size: 18, weight: FontWeight.w600, color: AppColors.paper)),
+                Text(
+                  _company.companyName.isEmpty ? 'DEVI PRO' : _company.companyName,
+                  style: AppFonts.display(size: 18, weight: FontWeight.w600, color: AppColors.paper),
+                ),
                 const SizedBox(height: 4),
-                Text('RCCM GC-KAL/2024/B/0192', style: AppFonts.mono(size: 11, color: AppColors.goldLight)),
+                Text(
+                  _company.rccmNif.isEmpty ? 'Complétez votre profil entreprise' : _company.rccmNif,
+                  style: AppFonts.mono(size: 11, color: accent),
+                ),
               ],
             ),
           ),
           const SectionLabel('Entreprise'),
-          _settingsRow('Adresse', 'Conakry, Guinée'),
-          _settingsRow('Téléphone', '+224 6XX XX XX XX'),
-          _settingsRow('Devise', 'GNF'),
+          _settingsRow('Adresse', _company.address.isEmpty ? '—' : _company.address),
+          _settingsRow('Téléphone', _company.phone.isEmpty ? '—' : _company.phone),
+          _settingsRow('Devise', _company.currency),
+          InkWell(
+            onTap: () async {
+              final saved = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const CompanyEditScreen()),
+              );
+              if (saved == true) _load();
+            },
+            child: _settingsRow('Personnaliser devis & factures', 'Logo, couleurs →'),
+          ),
           InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CatalogueScreen())),
-            child: _settingsRow('Catalogue de services', '18 →'),
+            child: _settingsRow('Catalogue de services', '→'),
           ),
           const SectionLabel('Compte'),
           _settingsRow('Notifications', 'Activées'),
           _settingsRow('Langue', 'Français'),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Mode Administrateur', style: AppFonts.body(size: 13.5)),
-                Switch(
-                  value: _adminMode,
-                  activeColor: AppColors.terracotta,
-                  onChanged: (v) {
-                    setState(() => _adminMode = v);
-                    if (v) widget.onEnterAdmin();
-                  },
-                ),
-              ],
+          if (_isStaff)
+            InkWell(
+              onTap: widget.onEnterAdmin,
+              child: _settingsRow('Espace administrateur', 'Ouvrir →'),
             ),
-          ),
           InkWell(
             onTap: _logout,
             child: Container(
@@ -107,10 +156,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: AppFonts.body(size: 13.5)),
-          Text(value, style: AppFonts.mono(size: 11.5, color: AppColors.inkSoft)),
+          Expanded(child: Text(label, style: AppFonts.body(size: 13.5))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(value, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis,
+                style: AppFonts.mono(size: 11.5, color: AppColors.inkSoft)),
+          ),
         ],
       ),
     );

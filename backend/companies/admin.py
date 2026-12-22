@@ -5,7 +5,7 @@ from .models import Company
 
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
-    list_display = ("company_name", "user", "status", "currency", "created_at")
+    list_display = ("company_name", "user", "status", "active_until", "currency", "created_at")
     list_filter = ("status", "currency")
     search_fields = ("company_name", "user__email", "rccm_nif")
     actions = ["suspend_companies", "activate_companies"]

@@ -9,4 +9,6 @@ class PaymentViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Payment.objects.filter(invoice__quote__company__user=self.request.user)
+        return Payment.objects.filter(
+            invoice__quote__company__user=self.request.user
+        ).select_related("invoice", "invoice__quote")

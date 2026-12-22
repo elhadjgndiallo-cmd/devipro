@@ -23,7 +23,7 @@ class Quote(models.Model):
         "clients.Client", on_delete=models.CASCADE, related_name="quotes"
     )
     number = models.CharField(max_length=30, unique=True, editable=False)
-    date = models.DateField(default=timezone.now)
+    date = models.DateField(default=timezone.localdate)
     expiration_date = models.DateField(null=True, blank=True)
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("18.00"))
     discount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))

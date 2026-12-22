@@ -43,6 +43,17 @@ class StatusBadge extends StatelessWidget {
     }
   }
 
+  factory StatusBadge.invoice(InvoiceStatus status) {
+    switch (status) {
+      case InvoiceStatus.paye:
+        return StatusBadge(label: status.label, color: AppColors.green);
+      case InvoiceStatus.partiel:
+        return StatusBadge(label: status.label, color: AppColors.gold);
+      case InvoiceStatus.nonPaye:
+        return StatusBadge(label: status.label, color: AppColors.terracotta);
+    }
+  }
+
   factory StatusBadge.company(CompanyStatus status) {
     switch (status) {
       case CompanyStatus.active:
@@ -97,8 +108,8 @@ class StatCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Container(
-        width: 138,
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -106,15 +117,25 @@ class StatCard extends StatelessWidget {
               ? Border.all(color: AppColors.line, width: 1.5)
               : null,
         ),
-        child: Column(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label.toUpperCase(),
-              style: AppFonts.mono(size: 9.5, color: fg.withOpacity(0.85)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.mono(size: 8.5, color: fg.withOpacity(0.85)).copyWith(height: 1.2),
             ),
             const SizedBox(height: 8),
-            Text(value, style: AppFonts.display(size: 19, weight: FontWeight.w600, color: fg)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: AppFonts.display(size: 18, weight: FontWeight.w600, color: fg).copyWith(height: 1.1),
+              ),
+            ),
           ],
         ),
       ),

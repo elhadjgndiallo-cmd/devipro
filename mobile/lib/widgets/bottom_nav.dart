@@ -36,30 +36,33 @@ class DpBottomNav extends StatelessWidget {
     final items = admin ? _adminItems : _userItems;
     final activeColor = admin ? AppColors.terracotta : AppColors.navy;
 
-    return Container(
-      height: 74,
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.line)),
-      ),
-      child: Row(
-        children: List.generate(items.length, (i) {
-          final selected = i == currentIndex;
-          final color = selected ? activeColor : AppColors.inkSoft;
-          return Expanded(
-            child: InkWell(
-              onTap: () => onTap(i),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(items[i].icon, size: 22, color: color),
-                  const SizedBox(height: 4),
-                  Text(items[i].label, style: AppFonts.mono(size: 9.5, color: color)),
-                ],
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: 62,
+        decoration: const BoxDecoration(
+          color: AppColors.paper,
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: List.generate(items.length, (i) {
+            final selected = i == currentIndex;
+            final color = selected ? activeColor : AppColors.inkSoft;
+            return Expanded(
+              child: InkWell(
+                onTap: () => onTap(i),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(items[i].icon, size: 22, color: color),
+                    const SizedBox(height: 2),
+                    Text(items[i].label, style: AppFonts.mono(size: 9.5, color: color)),
+                  ],
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 from rest_framework import permissions
@@ -6,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from companies.models import Company
+from invoices.models import Invoice
 from quotes.models import Quote
 from support.models import SupportTicket
 
@@ -20,13 +22,27 @@ class MyStatsView(APIView):
 
     def get(self, request):
         company = request.user.company
-        quotes = Quote.objects.filter(company=company)
+        quotes = Quote.objects.filter(company=company).prefetch_related("items")
         total = quotes.count()
         accepted = quotes.filter(status__in=["accepte", "paye"]).count()
         acceptance_rate = round((accepted / total) * 100) if total else 0
 
-        unpaid_total = sum(
-            (q.total for q in quotes.filter(status__in=["envoye", "accepte"])), 0
+        now = timezone.now()
+        invoices = Invoice.objects.filter(quote__company=company).prefetch_related(
+            "payments", "quote__items"
+        )
+        unpaid_invoices = sum(
+            (inv.balance_due for inv in invoices if inv.balance_due > 0),
+            Decimal("0.00"),
+        )
+        invoiced_ids = set(invoices.values_list("quote_id", flat=True))
+        unpaid_quotes = sum(
+            (
+                q.total
+                for q in quotes.filter(status__in=["envoye", "accepte"])
+                if q.id not in invoiced_ids
+            ),
+            Decimal("0.00"),
         )
 
         by_status = {
@@ -36,10 +52,11 @@ class MyStatsView(APIView):
 
         return Response({
             "quotes_this_month": quotes.filter(
-                created_at__month=timezone.now().month
+                created_at__year=now.year,
+                created_at__month=now.month,
             ).count(),
-            "revenue_paid": sum((q.total for q in quotes.filter(status="paye")), 0),
-            "unpaid_total": unpaid_total,
+            "revenue_paid": str(sum((q.total for q in quotes.filter(status="paye")), Decimal("0.00"))),
+            "unpaid_total": str(unpaid_invoices + unpaid_quotes),
             "acceptance_rate": acceptance_rate,
             "by_status": by_status,
         })

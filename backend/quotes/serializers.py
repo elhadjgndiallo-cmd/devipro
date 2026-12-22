@@ -1,6 +1,20 @@
+from datetime import date, datetime
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Quote, QuoteItem
+
+
+def _as_date(value):
+    if value is None:
+        return timezone.localdate()
+    if isinstance(value, datetime):
+        return timezone.localtime(value).date() if timezone.is_aware(value) else value.date()
+    if isinstance(value, date):
+        return value
+    return timezone.localdate()
 
 
 class QuoteItemSerializer(serializers.ModelSerializer):
@@ -10,6 +24,9 @@ class QuoteItemSerializer(serializers.ModelSerializer):
         model = QuoteItem
         fields = ["id", "service", "description", "quantity", "unit_price", "amount"]
         read_only_fields = ["id"]
+        extra_kwargs = {
+            "service": {"required": False, "allow_null": True},
+        }
 
 
 class QuoteSerializer(serializers.ModelSerializer):
@@ -18,26 +35,61 @@ class QuoteSerializer(serializers.ModelSerializer):
     tax_amount = serializers.ReadOnlyField()
     total = serializers.ReadOnlyField()
     client_name = serializers.CharField(source="client.name", read_only=True)
+    client_phone = serializers.CharField(source="client.phone", read_only=True)
+    client_address = serializers.CharField(source="client.address", read_only=True)
+    client_email = serializers.CharField(source="client.email", read_only=True)
+    invoice_id = serializers.SerializerMethodField()
+    invoice_number = serializers.SerializerMethodField()
 
     class Meta:
         model = Quote
         fields = [
-            "id", "number", "client", "client_name", "date", "expiration_date",
+            "id", "number", "client", "client_name", "client_phone",
+            "client_address", "client_email", "date", "expiration_date",
             "tax_rate", "discount", "note", "status",
             "items", "subtotal", "tax_amount", "total", "created_at",
+            "invoice_id", "invoice_number",
         ]
-        read_only_fields = ["id", "number", "created_at"]
+        read_only_fields = ["id", "number", "created_at", "invoice_id", "invoice_number"]
+
+    def _invoice(self, obj):
+        try:
+            return obj.invoice
+        except ObjectDoesNotExist:
+            return None
+
+    def get_invoice_id(self, obj):
+        invoice = self._invoice(obj)
+        return str(invoice.id) if invoice is not None else None
+
+    def get_invoice_number(self, obj):
+        invoice = self._invoice(obj)
+        return invoice.number if invoice is not None else None
+
+    def validate_client(self, client):
+        user = self.context["request"].user
+        if client.company.user_id != user.id:
+            raise serializers.ValidationError("Ce client n'appartient pas à votre entreprise.")
+        return client
 
     def create(self, validated_data):
         items_data = validated_data.pop("items")
         company = self.context["request"].user.company
+        validated_data["date"] = _as_date(validated_data.get("date"))
+        if validated_data.get("expiration_date") is not None:
+            validated_data["expiration_date"] = _as_date(validated_data["expiration_date"])
         quote = Quote.objects.create(company=company, **validated_data)
         for item_data in items_data:
             QuoteItem.objects.create(quote=quote, **item_data)
+        quote.refresh_from_db()
         return quote
 
     def update(self, instance, validated_data):
         items_data = validated_data.pop("items", None)
+        if "date" in validated_data:
+            validated_data["date"] = _as_date(validated_data.get("date"))
+        if validated_data.get("expiration_date") is not None:
+            validated_data["expiration_date"] = _as_date(validated_data["expiration_date"])
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()

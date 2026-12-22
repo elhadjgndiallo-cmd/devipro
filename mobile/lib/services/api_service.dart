@@ -19,6 +19,7 @@ class ApiService {
   );
 
   final _storage = const FlutterSecureStorage();
+  bool isStaff = false;
 
   Future<void> _saveTokens(Map<String, dynamic> body) async {
     await _storage.write(key: 'access_token', value: body['access']);
@@ -45,9 +46,10 @@ class ApiService {
       body: jsonEncode({'email': email, 'password': password}),
     );
     if (res.statusCode != 200) {
-      throw ApiException('Identifiants incorrects');
+      throw ApiException(_formatApiError(res.body, 'Identifiants incorrects'));
     }
     await _saveTokens(jsonDecode(res.body));
+    await me();
   }
 
   Future<void> register({
@@ -69,7 +71,7 @@ class ApiService {
       }),
     );
     if (res.statusCode != 201) {
-      throw ApiException('Impossible de créer le compte');
+      throw ApiException(_formatApiError(res.body, 'Impossible de créer le compte'));
     }
     await login(email: email, password: password);
   }
@@ -90,10 +92,21 @@ class ApiService {
         // Pas de connexion : on nettoie quand meme le stockage local.
       }
     }
+    isStaff = false;
     await _storage.deleteAll();
   }
 
   Future<bool> get isLoggedIn async => (await _storage.read(key: 'access_token')) != null;
+
+  Future<Map<String, dynamic>?> me() async {
+    final raw = await _get('/auth/me/');
+    if (raw is Map) {
+      isStaff = raw['is_staff'] == true;
+      return Map<String, dynamic>.from(raw);
+    }
+    isStaff = false;
+    return null;
+  }
 
   // ---------------- Generic helpers ----------------
 
@@ -111,31 +124,117 @@ class ApiService {
     return _handle(res);
   }
 
+  Future<dynamic> _patch(String path, Map<String, dynamic> body) async {
+    final res = await http.patch(
+      Uri.parse('$baseUrl$path'),
+      headers: await _headers(),
+      body: jsonEncode(body),
+    );
+    return _handle(res);
+  }
+
+  Future<dynamic> _delete(String path) async {
+    final res = await http.delete(Uri.parse('$baseUrl$path'), headers: await _headers());
+    return _handle(res);
+  }
+
+  List<dynamic> _asList(dynamic data) {
+    if (data is List) return data;
+    if (data is Map && data['results'] is List) return data['results'] as List;
+    return [];
+  }
+
   dynamic _handle(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       if (res.body.isEmpty) return null;
       return jsonDecode(res.body);
     }
-    throw ApiException('Erreur API (${res.statusCode}) : ${res.body}');
+    throw ApiException(_formatApiError(res.body, 'Erreur API (${res.statusCode})'));
+  }
+
+  String _formatApiError(String body, String fallback) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map) {
+        final parts = <String>[];
+        decoded.forEach((key, value) {
+          if (value is List) {
+            parts.addAll(value.map((e) => e.toString()));
+          } else if (value != null) {
+            parts.add(value.toString());
+          }
+        });
+        if (parts.isNotEmpty) return parts.join('\n');
+      }
+    } catch (_) {}
+    return fallback;
   }
 
   // ---------------- Ressources ----------------
 
+  String get origin {
+    var u = baseUrl;
+    if (u.endsWith('/')) u = u.substring(0, u.length - 1);
+    if (u.endsWith('/api')) u = u.substring(0, u.length - 4);
+    return u;
+  }
+
+  String resolveMedia(String? path) {
+    if (path == null || path.isEmpty || path == 'null') return '';
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    if (!path.startsWith('/')) return '$origin/$path';
+    return '$origin$path';
+  }
+
   Future<dynamic> myCompany() => _get('/companies/me/');
+
+  Future<dynamic> updateMyCompany(Map<String, String> fields, {String? logoPath}) async {
+    if (logoPath == null || logoPath.isEmpty) {
+      return _patch('/companies/me/', fields);
+    }
+    final token = await _storage.read(key: 'access_token');
+    final req = http.MultipartRequest('PATCH', Uri.parse('$baseUrl/companies/me/'));
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    req.fields.addAll(fields);
+    req.files.add(await http.MultipartFile.fromPath('logo', logoPath));
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
+    return _handle(res);
+  }
   Future<dynamic> myStats() => _get('/dashboard/stats/');
   Future<dynamic> adminStats() => _get('/dashboard/admin-stats/');
 
-  Future<List<dynamic>> clients() async => await _get('/clients/');
-  Future<List<dynamic>> services() async => await _get('/catalog/');
-  Future<List<dynamic>> quotes() async => await _get('/quotes/');
-  Future<List<dynamic>> companies() async => await _get('/companies/');
-  Future<List<dynamic>> tickets() async => await _get('/support/');
+  Future<List<dynamic>> clients() async => _asList(await _get('/clients/'));
+
+  Future<dynamic> createClient(Map<String, dynamic> payload) => _post('/clients/', payload);
+  Future<List<dynamic>> services() async => _asList(await _get('/catalog/'));
+  Future<List<dynamic>> quotes() async => _asList(await _get('/quotes/'));
+  Future<dynamic> quote(String id) => _get('/quotes/$id/');
+  Future<List<dynamic>> companies() async => _asList(await _get('/companies/'));
+  Future<List<dynamic>> tickets() async => _asList(await _get('/support/'));
 
   Future<dynamic> createQuote(Map<String, dynamic> payload) => _post('/quotes/', payload);
+  Future<dynamic> updateQuote(String id, Map<String, dynamic> payload) =>
+      _patch('/quotes/$id/', payload);
   Future<dynamic> markQuotePaid(String id) => _post('/quotes/$id/mark_paid/', {});
   Future<dynamic> convertToInvoice(String id) => _post('/quotes/$id/convert_to_invoice/', {});
+  Future<List<dynamic>> invoices() async => _asList(await _get('/invoices/'));
+  Future<dynamic> invoice(String id) => _get('/invoices/$id/');
+  Future<dynamic> createPayment(Map<String, dynamic> payload) => _post('/payments/', payload);
   Future<dynamic> suspendCompany(String id) => _post('/companies/$id/suspend/', {});
-  Future<dynamic> activateCompany(String id) => _post('/companies/$id/activate/', {});
+  Future<dynamic> activateCompany(String id, {String? activeUntil}) => _post(
+        '/companies/$id/activate/',
+        {if (activeUntil != null && activeUntil.isNotEmpty) 'active_until': activeUntil},
+      );
+  Future<void> deleteCompany(String id) async {
+    await _delete('/companies/$id/');
+  }
+
+  Future<dynamic> updateCompany(String id, Map<String, dynamic> payload) =>
+      _patch('/companies/$id/', payload);
+
+  Future<dynamic> setCompanyRole(String id, {required bool isStaff}) =>
+      _post('/companies/$id/set_role/', {'is_staff': isStaff});
 }
 
 class ApiException implements Exception {

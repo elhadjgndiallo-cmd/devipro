@@ -29,6 +29,19 @@ class Company(models.Model):
     rccm_nif = models.CharField("RCCM / NIF", max_length=100, blank=True)
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.GNF)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    active_until = models.DateField(null=True, blank=True)
+    brand_color = models.CharField(max_length=7, default="#1B2A4A")
+    accent_color = models.CharField(max_length=7, default="#C68A1F")
+    doc_shape = models.CharField(
+        max_length=12,
+        default="classic",
+        choices=[
+            ("classic", "Classique"),
+            ("rounded", "Arrondi"),
+            ("modern", "Bandeau"),
+            ("stripe", "Bande laterale"),
+        ],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

@@ -124,3 +124,17 @@ class AppTheme {
     );
   }
 }
+
+Color colorFromHex(String hex, {Color fallback = AppColors.navy}) {
+  var h = hex.trim().replaceAll('#', '');
+  if (h.length == 6) h = 'FF$h';
+  if (h.length != 8) return fallback;
+  final n = int.tryParse(h, radix: 16);
+  return n == null ? fallback : Color(n);
+}
+
+String colorToHex(Color color) {
+  // ignore: deprecated_member_use
+  final v = color.value.toRadixString(16).padLeft(8, '0');
+  return '#${v.substring(2).toUpperCase()}';
+}

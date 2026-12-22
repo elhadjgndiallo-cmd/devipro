@@ -1,69 +1,157 @@
 import 'package:flutter/material.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
+import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../devis/devis_detail_screen.dart';
 import '../stats/stats_screen.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   final ValueChanged<int> onNavigateToTab;
   const DashboardScreen({super.key, required this.onNavigateToTab});
 
   @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  List<Quote> _quotes = [];
+  String _companyName = '';
+  String _ownerName = '';
+  Map<String, dynamic>? _stats;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait([
+        ApiService.instance.quotes(),
+        ApiService.instance.myCompany(),
+        ApiService.instance.myStats(),
+      ]);
+      final rawQuotes = results[0] as List<dynamic>;
+      final company = results[1];
+      final stats = results[2];
+      if (!mounted) return;
+      setState(() {
+        _quotes = rawQuotes
+            .whereType<Map>()
+            .map((e) => Quote.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        if (company is Map) {
+          _companyName = company['company_name']?.toString() ?? '';
+          _ownerName = company['owner_name']?.toString() ?? '';
+        }
+        if (stats is Map) {
+          _stats = Map<String, dynamic>.from(stats);
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final quotes = MockData.quotes.take(4).toList();
+    final quotes = _quotes.take(4).toList();
+    final monthCount = _loading ? '…' : '${_stats?['quotes_this_month'] ?? quotes.length}';
+    final revenue = _loading ? '…' : _kpiMoney(_stats?['revenue_paid'] ?? _stats?['total_revenue']);
+    final unpaid = _loading ? '…' : _kpiMoney(_stats?['unpaid_total']);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 100),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Bonjour, Mamadou 👋', style: AppFonts.body(size: 12.5, color: AppColors.inkSoft)),
-                Text('MEDO SARL', style: AppFonts.display(size: 22, weight: FontWeight.w600, color: AppColors.navy)),
-              ],
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 88),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _ownerName.isEmpty ? 'Bonjour 👋' : 'Bonjour, $_ownerName 👋',
+                    style: AppFonts.body(size: 12.5, color: AppColors.inkSoft),
+                  ),
+                  Text(
+                    _companyName.isEmpty ? 'DEVI PRO' : _companyName,
+                    style: AppFonts.display(size: 22, weight: FontWeight.w600, color: AppColors.navy),
+                  ),
+                ],
+              ),
             ),
-          ),
-          SizedBox(
-            height: 92,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-              children: [
-                const StatCard.dark(label: 'Devis ce mois', value: '14'),
-                const SizedBox(width: 10),
-                StatCard.gold(
-                  label: 'Revenus',
-                  value: '18,4M GNF',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatsScreen())),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: IntrinsicHeight(
+                child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: StatCard.dark(label: 'Devis ce mois', value: monthCount)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: StatCard.gold(
+                      label: 'Revenus',
+                      value: revenue,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatsScreen())),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: StatCard.outline(label: 'Impayés', value: unpaid)),
+                ],
                 ),
-                const SizedBox(width: 10),
-                const StatCard.outline(label: 'Impayés', value: '3,2M GNF'),
-              ],
+              ),
             ),
-          ),
-          const SectionLabel('Devis récents'),
-          ...quotes.map((q) => _QuoteRow(quote: q)),
-        ],
+            const SectionLabel('Devis récents'),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (quotes.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text('Aucun devis. Créez-en un avec le bouton +.',
+                    style: AppFonts.body(size: 13, color: AppColors.inkSoft)),
+              )
+            else
+              ...quotes.map((q) => _QuoteRow(quote: q, onChanged: _load)),
+          ],
+        ),
       ),
     );
+  }
+
+  String _kpiMoney(dynamic raw) {
+    if (raw == null) return '—';
+    final n = num.tryParse('$raw');
+    if (n == null) return '—';
+    return formatGnf(n).replaceAll(' GNF', '');
   }
 }
 
 class _QuoteRow extends StatelessWidget {
   final Quote quote;
-  const _QuoteRow({required this.quote});
+  final VoidCallback onChanged;
+  const _QuoteRow({required this.quote, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DevisDetailScreen(quote: quote))),
+      onTap: () async {
+        final changed = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(builder: (_) => DevisDetailScreen(quote: quote)),
+        );
+        if (changed == true) onChanged();
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),

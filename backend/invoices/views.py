@@ -9,4 +9,8 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Invoice.objects.filter(quote__company__user=self.request.user)
+        return (
+            Invoice.objects.filter(quote__company__user=self.request.user)
+            .select_related("quote", "quote__client")
+            .prefetch_related("quote__items", "payments")
+        )

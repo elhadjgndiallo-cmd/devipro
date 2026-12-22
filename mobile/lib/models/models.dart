@@ -30,6 +30,17 @@ extension CompanyStatusX on CompanyStatus {
         return 'Suspendu';
     }
   }
+
+  static CompanyStatus fromApi(String? value) {
+    switch (value) {
+      case 'active':
+        return CompanyStatus.active;
+      case 'suspended':
+        return CompanyStatus.suspended;
+      default:
+        return CompanyStatus.pending;
+    }
+  }
 }
 
 class Client {
@@ -38,6 +49,7 @@ class Client {
   final String phone;
   final String email;
   final String address;
+  final String businessName;
 
   const Client({
     required this.id,
@@ -45,13 +57,28 @@ class Client {
     this.phone = '',
     this.email = '',
     this.address = '',
+    this.businessName = '',
   });
+
+  factory Client.fromJson(Map<String, dynamic> json) => Client(
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        phone: json['phone']?.toString() ?? '',
+        email: json['email']?.toString() ?? '',
+        address: json['address']?.toString() ?? '',
+        businessName: json['business_name']?.toString() ?? '',
+      );
 
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?';
   }
+
+  List<String> get contactLines => [
+        if (phone.trim().isNotEmpty) phone.trim(),
+        if (address.trim().isNotEmpty) address.trim(),
+      ];
 }
 
 class ServiceItem {
@@ -79,6 +106,12 @@ class QuoteLine {
     required this.unitPrice,
   });
 
+  factory QuoteLine.fromJson(Map<String, dynamic> json) => QuoteLine(
+        description: json['description']?.toString() ?? '',
+        quantity: double.tryParse('${json['quantity']}') ?? 1,
+        unitPrice: double.tryParse('${json['unit_price'] ?? json['unitPrice']}') ?? 0,
+      );
+
   double get amount => quantity * unitPrice;
 }
 
@@ -91,6 +124,8 @@ class Quote {
   final double taxRate;
   final double discount;
   final QuoteStatus status;
+  final String? invoiceId;
+  final String? invoiceNumber;
 
   const Quote({
     required this.id,
@@ -101,11 +136,190 @@ class Quote {
     this.taxRate = 18,
     this.discount = 0,
     this.status = QuoteStatus.brouillon,
+    this.invoiceId,
+    this.invoiceNumber,
   });
+
+  bool get hasInvoice => invoiceId != null && invoiceId!.isNotEmpty;
 
   double get subtotal => items.fold(0, (sum, i) => sum + i.amount);
   double get taxAmount => subtotal * taxRate / 100;
   double get total => subtotal + taxAmount - discount;
+
+  factory Quote.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    final items = <QuoteLine>[];
+    if (rawItems is List) {
+      for (final item in rawItems) {
+        if (item is Map) {
+          items.add(QuoteLine.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+    final statusName = json['status']?.toString() ?? 'brouillon';
+    final status = QuoteStatus.values.firstWhere(
+      (s) => s.name == statusName,
+      orElse: () => QuoteStatus.brouillon,
+    );
+    DateTime date;
+    try {
+      date = DateTime.parse(json['date'].toString());
+    } catch (_) {
+      date = DateTime.now();
+    }
+    return Quote(
+      id: json['id']?.toString() ?? '',
+      number: json['number']?.toString() ?? '',
+      client: Client(
+        id: json['client']?.toString() ?? '',
+        name: json['client_name']?.toString() ?? '',
+        phone: json['client_phone']?.toString() ?? '',
+        address: json['client_address']?.toString() ?? '',
+        email: json['client_email']?.toString() ?? '',
+      ),
+      date: date,
+      items: items,
+      taxRate: double.tryParse('${json['tax_rate']}') ?? 0,
+      discount: double.tryParse('${json['discount']}') ?? 0,
+      status: status,
+      invoiceId: json['invoice_id']?.toString(),
+      invoiceNumber: json['invoice_number']?.toString(),
+    );
+  }
+}
+
+enum InvoiceStatus { nonPaye, partiel, paye }
+
+extension InvoiceStatusX on InvoiceStatus {
+  String get label {
+    switch (this) {
+      case InvoiceStatus.nonPaye:
+        return 'Non payée';
+      case InvoiceStatus.partiel:
+        return 'Partiel';
+      case InvoiceStatus.paye:
+        return 'Payée';
+    }
+  }
+
+  static InvoiceStatus fromApi(String? value) {
+    switch (value) {
+      case 'paye':
+        return InvoiceStatus.paye;
+      case 'partiel':
+        return InvoiceStatus.partiel;
+      default:
+        return InvoiceStatus.nonPaye;
+    }
+  }
+}
+
+class PaymentRecord {
+  final String id;
+  final double amount;
+  final DateTime date;
+  final String method;
+
+  const PaymentRecord({
+    required this.id,
+    required this.amount,
+    required this.date,
+    this.method = '',
+  });
+
+  factory PaymentRecord.fromJson(Map<String, dynamic> json) {
+    DateTime date;
+    try {
+      date = DateTime.parse(json['date'].toString());
+    } catch (_) {
+      date = DateTime.now();
+    }
+    return PaymentRecord(
+      id: json['id']?.toString() ?? '',
+      amount: double.tryParse('${json['amount']}') ?? 0,
+      date: date,
+      method: json['method']?.toString() ?? '',
+    );
+  }
+}
+
+class InvoiceDoc {
+  final String id;
+  final String number;
+  final String quoteId;
+  final String clientName;
+  final double total;
+  final InvoiceStatus status;
+  final DateTime issuedAt;
+  final double amountPaid;
+  final double balanceDue;
+  final Quote quote;
+  final List<PaymentRecord> payments;
+
+  const InvoiceDoc({
+    required this.id,
+    required this.number,
+    required this.quoteId,
+    required this.clientName,
+    required this.total,
+    required this.status,
+    required this.issuedAt,
+    required this.amountPaid,
+    required this.balanceDue,
+    required this.quote,
+    this.payments = const [],
+  });
+
+  bool get isPaid => status == InvoiceStatus.paye || balanceDue <= 0;
+
+  factory InvoiceDoc.fromJson(Map<String, dynamic> json) {
+    Quote quote;
+    final detail = json['quote_detail'];
+    if (detail is Map) {
+      quote = Quote.fromJson(Map<String, dynamic>.from(detail));
+    } else {
+      quote = Quote(
+        id: json['quote']?.toString() ?? '',
+        number: json['quote_number']?.toString() ?? '',
+        client: Client(
+          id: '',
+          name: json['client_name']?.toString() ?? '',
+          phone: json['client_phone']?.toString() ?? '',
+          address: json['client_address']?.toString() ?? '',
+        ),
+        date: DateTime.now(),
+        items: const [],
+      );
+    }
+    final rawPayments = json['payments'];
+    final payments = <PaymentRecord>[];
+    if (rawPayments is List) {
+      for (final item in rawPayments) {
+        if (item is Map) {
+          payments.add(PaymentRecord.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+    DateTime issuedAt;
+    try {
+      issuedAt = DateTime.parse(json['issued_at'].toString());
+    } catch (_) {
+      issuedAt = DateTime.now();
+    }
+    return InvoiceDoc(
+      id: json['id']?.toString() ?? '',
+      number: json['number']?.toString() ?? '',
+      quoteId: json['quote']?.toString() ?? quote.id,
+      clientName: json['client_name']?.toString() ?? quote.client.name,
+      total: double.tryParse('${json['total']}') ?? quote.total,
+      status: InvoiceStatusX.fromApi(json['status']?.toString()),
+      issuedAt: issuedAt,
+      amountPaid: double.tryParse('${json['amount_paid']}') ?? 0,
+      balanceDue: double.tryParse('${json['balance_due']}') ?? 0,
+      quote: quote,
+      payments: payments,
+    );
+  }
 }
 
 class CompanyAccount {
@@ -118,6 +332,8 @@ class CompanyAccount {
   final DateTime joinedAt;
   final int quotesCount;
   final double revenue;
+  final bool isStaff;
+  final DateTime? activeUntil;
 
   const CompanyAccount({
     required this.id,
@@ -129,12 +345,142 @@ class CompanyAccount {
     required this.joinedAt,
     this.quotesCount = 0,
     this.revenue = 0,
+    this.isStaff = false,
+    this.activeUntil,
   });
+
+  factory CompanyAccount.fromJson(Map<String, dynamic> json) {
+    DateTime joined = DateTime.now();
+    final rawJoined = json['created_at']?.toString();
+    if (rawJoined != null) joined = DateTime.tryParse(rawJoined) ?? joined;
+    DateTime? until;
+    final rawUntil = json['active_until']?.toString();
+    if (rawUntil != null && rawUntil.isNotEmpty && rawUntil != 'null') {
+      until = DateTime.tryParse(rawUntil);
+    }
+    return CompanyAccount(
+      id: json['id']?.toString() ?? '',
+      companyName: json['company_name']?.toString() ?? '',
+      ownerName: json['owner_name']?.toString() ?? '',
+      email: json['owner_email']?.toString() ?? json['email']?.toString() ?? '',
+      phone: json['owner_phone']?.toString() ?? json['phone']?.toString() ?? '',
+      status: CompanyStatusX.fromApi(json['status']?.toString()),
+      joinedAt: joined,
+      quotesCount: int.tryParse('${json['quotes_count'] ?? 0}') ?? 0,
+      revenue: double.tryParse('${json['total_revenue'] ?? 0}') ?? 0,
+      isStaff: json['is_staff'] == true,
+      activeUntil: until,
+    );
+  }
+
+  CompanyAccount copyWith({
+    String? companyName,
+    String? ownerName,
+    String? email,
+    String? phone,
+    CompanyStatus? status,
+    bool? isStaff,
+    DateTime? activeUntil,
+    bool clearActiveUntil = false,
+  }) {
+    return CompanyAccount(
+      id: id,
+      companyName: companyName ?? this.companyName,
+      ownerName: ownerName ?? this.ownerName,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
+      status: status ?? this.status,
+      joinedAt: joinedAt,
+      quotesCount: quotesCount,
+      revenue: revenue,
+      isStaff: isStaff ?? this.isStaff,
+      activeUntil: clearActiveUntil ? null : (activeUntil ?? this.activeUntil),
+    );
+  }
 
   String get initials {
     final parts = companyName.trim().split(RegExp(r'\s+'));
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return companyName.isNotEmpty ? companyName.substring(0, 1).toUpperCase() : '?';
+  }
+}
+
+enum DocShape { classic, rounded, modern, stripe }
+
+extension DocShapeX on DocShape {
+  String get apiValue => name;
+  String get label {
+    switch (this) {
+      case DocShape.classic:
+        return 'Classique';
+      case DocShape.rounded:
+        return 'Arrondi';
+      case DocShape.modern:
+        return 'Bandeau';
+      case DocShape.stripe:
+        return 'Bande';
+    }
+  }
+
+  static DocShape fromApi(String? value) {
+    return DocShape.values.firstWhere(
+      (s) => s.name == value,
+      orElse: () => DocShape.classic,
+    );
+  }
+}
+
+class CompanyProfile {
+  final String id;
+  final String companyName;
+  final String logoUrl;
+  final String address;
+  final String phone;
+  final String email;
+  final String rccmNif;
+  final String currency;
+  final String brandColor;
+  final String accentColor;
+  final DocShape docShape;
+  final String ownerName;
+
+  const CompanyProfile({
+    this.id = '',
+    this.companyName = '',
+    this.logoUrl = '',
+    this.address = '',
+    this.phone = '',
+    this.email = '',
+    this.rccmNif = '',
+    this.currency = 'GNF',
+    this.brandColor = '#1B2A4A',
+    this.accentColor = '#C68A1F',
+    this.docShape = DocShape.classic,
+    this.ownerName = '',
+  });
+
+  factory CompanyProfile.fromJson(Map<String, dynamic> json) {
+    final logo = json['logo_url'] ?? json['logo'];
+    return CompanyProfile(
+      id: json['id']?.toString() ?? '',
+      companyName: json['company_name']?.toString() ?? '',
+      logoUrl: logo?.toString() ?? '',
+      address: json['address']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      rccmNif: json['rccm_nif']?.toString() ?? '',
+      currency: json['currency']?.toString() ?? 'GNF',
+      brandColor: json['brand_color']?.toString() ?? '#1B2A4A',
+      accentColor: json['accent_color']?.toString() ?? '#C68A1F',
+      docShape: DocShapeX.fromApi(json['doc_shape']?.toString()),
+      ownerName: json['owner_name']?.toString() ?? '',
+    );
+  }
+
+  String get initials {
+    final parts = companyName.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return companyName.isNotEmpty ? companyName.substring(0, 1).toUpperCase() : 'D';
   }
 }
 

@@ -1,0 +1,257 @@
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+import '../models/models.dart';
+import '../widgets/common_widgets.dart';
+
+class QuotePdf {
+  QuotePdf._();
+
+  static Future<void> share({
+    required Quote quote,
+    required CompanyProfile company,
+    bool isInvoice = false,
+    String? invoiceNumber,
+    bool paid = false,
+  }) async {
+    final bytes = await buildBytes(
+      quote: quote,
+      company: company,
+      isInvoice: isInvoice,
+      invoiceNumber: invoiceNumber,
+      paid: paid,
+    );
+    final name = (isInvoice ? (invoiceNumber ?? quote.number) : quote.number).replaceAll(' ', '_');
+    await Printing.sharePdf(bytes: bytes, filename: '$name.pdf');
+  }
+
+  static Future<Uint8List> buildBytes({
+    required Quote quote,
+    required CompanyProfile company,
+    bool isInvoice = false,
+    String? invoiceNumber,
+    bool paid = false,
+  }) async {
+    final brand = _pdfColor(company.brandColor, PdfColor.fromInt(0xFF1B2A4A));
+    final accent = _pdfColor(company.accentColor, PdfColor.fromInt(0xFFC68A1F));
+    pw.MemoryImage? logo;
+    final logoUrl = company.logoUrl;
+    if (logoUrl.isNotEmpty) {
+      try {
+        final res = await http.get(Uri.parse(logoUrl));
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          logo = pw.MemoryImage(res.bodyBytes);
+        }
+      } catch (_) {}
+    }
+
+    final title = isInvoice ? 'FACTURE' : 'DEVIS';
+    final number = isInvoice ? (invoiceNumber ?? quote.number) : quote.number;
+    final doc = pw.Document();
+    final shape = company.docShape;
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (ctx) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              _header(shape, brand, accent, company, logo, title, number),
+              pw.SizedBox(height: 18),
+              pw.Text('Facturé à', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              pw.SizedBox(height: 3),
+              pw.Text(quote.client.name, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+              if (quote.client.phone.trim().isNotEmpty) ...[
+                pw.SizedBox(height: 2),
+                pw.Text(quote.client.phone, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800)),
+              ],
+              if (quote.client.address.trim().isNotEmpty) ...[
+                pw.SizedBox(height: 2),
+                pw.Text(quote.client.address, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800)),
+              ],
+              pw.SizedBox(height: 16),
+              _tableHeader(brand),
+              ...quote.items.map((line) => _tableRow(line)),
+              pw.SizedBox(height: 12),
+              pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    if (quote.taxRate > 0)
+                      pw.Text(
+                        'TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatGnf(quote.taxAmount)}',
+                        style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                      ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      'Total : ${formatGnf(quote.total)}',
+                      style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: brand),
+                    ),
+                  ],
+                ),
+              ),
+              if (paid || quote.status == QuoteStatus.paye) ...[
+                pw.SizedBox(height: 16),
+                pw.Center(
+                  child: pw.Text('PAYÉ',
+                      style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColor.fromInt(0xFF3F7D58))),
+                ),
+              ],
+              pw.Spacer(),
+              pw.Divider(color: PdfColors.grey400),
+              pw.SizedBox(height: 6),
+              if (isInvoice)
+                pw.Text(
+                  paid
+                      ? 'Merci de votre confiance. Facture réglée.'
+                      : 'Merci de votre confiance. Facture à régler à réception.',
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+                )
+              else
+                pw.Center(
+                  child: pw.Text(
+                    'Merci de votre Confirmation',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    return doc.save();
+  }
+
+  static pw.Widget _header(
+    DocShape shape,
+    PdfColor brand,
+    PdfColor accent,
+    CompanyProfile company,
+    pw.MemoryImage? logo,
+    String title,
+    String number,
+  ) {
+    final onBrand = shape == DocShape.modern;
+    final nameColor = onBrand ? PdfColors.white : brand;
+    final muted = onBrand ? PdfColors.white : PdfColors.grey700;
+    final identity = pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        if (logo != null) ...[
+          pw.Container(width: 46, height: 46, child: pw.Image(logo, fit: pw.BoxFit.contain)),
+          pw.SizedBox(width: 10),
+        ],
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(company.companyName.isEmpty ? 'DEVI PRO' : company.companyName,
+                  style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: nameColor)),
+              if (company.address.isNotEmpty || company.phone.isNotEmpty)
+                pw.Text(
+                  [company.address, company.phone].where((e) => e.isNotEmpty).join('\n'),
+                  style: pw.TextStyle(fontSize: 9, color: muted),
+                ),
+              if (company.rccmNif.isNotEmpty)
+                pw.Text(company.rccmNif, style: pw.TextStyle(fontSize: 8, color: muted)),
+            ],
+          ),
+        ),
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.end,
+          children: [
+            pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: onBrand ? PdfColors.white : accent)),
+            pw.Text(number, style: pw.TextStyle(fontSize: 9, color: onBrand ? PdfColors.white : PdfColors.grey800)),
+          ],
+        ),
+      ],
+    );
+
+    switch (shape) {
+      case DocShape.modern:
+        return pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(14),
+          color: brand,
+          child: identity,
+        );
+      case DocShape.stripe:
+        return pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Container(width: 8, height: 72, color: brand),
+            pw.SizedBox(width: 12),
+            pw.Expanded(child: identity),
+          ],
+        );
+      case DocShape.rounded:
+        return pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 12),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: brand, width: 1.5)),
+          ),
+          child: identity,
+        );
+      case DocShape.classic:
+        return pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 12),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: brand, width: 2)),
+          ),
+          child: identity,
+        );
+    }
+  }
+
+  static pw.Widget _tableHeader(PdfColor brand) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.only(bottom: 6),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey400)),
+      ),
+      child: pw.Row(children: [
+        pw.Expanded(flex: 5, child: pw.Text('DESCRIPTION', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
+        pw.SizedBox(width: 36, child: pw.Text('QTÉ', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
+        pw.SizedBox(width: 70, child: pw.Text('P.U.', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
+        pw.SizedBox(width: 78, child: pw.Text('MONTANT', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
+      ]),
+    );
+  }
+
+  static pw.Widget _tableRow(QuoteLine line) {
+    String qty() {
+      if (line.quantity == line.quantity.roundToDouble()) return line.quantity.toStringAsFixed(0);
+      return line.quantity.toStringAsFixed(2);
+    }
+
+    String money(num v) => formatGnf(v).replaceAll(' GNF', '');
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 6),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(flex: 5, child: pw.Text(line.description, style: const pw.TextStyle(fontSize: 10))),
+          pw.SizedBox(width: 36, child: pw.Text(qty(), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 10))),
+          pw.SizedBox(width: 70, child: pw.Text(money(line.unitPrice), textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
+          pw.SizedBox(width: 78, child: pw.Text(money(line.amount), textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
+        ],
+      ),
+    );
+  }
+
+  static PdfColor _pdfColor(String hex, PdfColor fallback) {
+    var h = hex.trim().replaceAll('#', '');
+    if (h.length == 6) h = 'FF$h';
+    if (h.length != 8) return fallback;
+    final n = int.tryParse(h, radix: 16);
+    return n == null ? fallback : PdfColor.fromInt(n);
+  }
+}

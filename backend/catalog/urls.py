@@ -1,9 +1,9 @@
 from rest_framework.routers import DefaultRouter
 
-from .views import CatalogViewSet
+from .views import ServiceViewSet
 
 router = DefaultRouter()
 router.include_format_suffixes = False
-router.register("", CatalogViewSet, basename="catalog")
+router.register("", ServiceViewSet, basename="catalog")
 
 urlpatterns = router.urls

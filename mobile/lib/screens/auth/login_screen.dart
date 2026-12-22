@@ -46,7 +46,18 @@ class _LoginScreenState extends State<LoginScreen> {
         (route) => false,
       );
     } catch (e) {
-      setState(() => _error = "Email ou mot de passe incorrect. Vérifiez vos identifiants.");
+      final msg = e.toString();
+      final unreachable = msg.contains('SocketException') ||
+          msg.contains('Failed host lookup') ||
+          msg.contains('Connection refused') ||
+          msg.contains('Connection timed out') ||
+          msg.contains('ClientException') ||
+          msg.contains('Network is unreachable');
+      setState(() {
+        _error = unreachable
+            ? 'Impossible de joindre le serveur. Vérifiez que le téléphone et le PC sont sur le même Wi-Fi.'
+            : msg;
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
