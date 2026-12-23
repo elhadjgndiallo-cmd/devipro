@@ -39,8 +39,15 @@ INSTALLED_APPS = [
     "dashboard",
 ]
 
+try:
+    import whitenoise  # noqa: F401
+    _HAS_WHITENOISE = True
+except ImportError:
+    _HAS_WHITENOISE = False
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if _HAS_WHITENOISE else []),
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -70,17 +77,24 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "devipro.wsgi.application"
 
-# ---- Base de donnees : PostgreSQL ----
+# MySQL / MariaDB (o2switch et local).
+_DB_ENGINE = config("DB_ENGINE", default="django.db.backends.mysql")
+_DB_IS_MYSQL = "mysql" in _DB_ENGINE
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",
+        "ENGINE": _DB_ENGINE,
         "NAME": config("DB_NAME", default="devipro"),
         "USER": config("DB_USER", default="devipro"),
         "PASSWORD": config("DB_PASSWORD", default="devipro"),
         "HOST": config("DB_HOST", default="localhost"),
-        "PORT": config("DB_PORT", default="5432"),
+        "PORT": config("DB_PORT", default="3306" if _DB_IS_MYSQL else "5432"),
     }
 }
+if _DB_IS_MYSQL:
+    DATABASES["default"]["OPTIONS"] = {
+        "charset": "utf8mb4",
+        "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+    }
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -98,6 +112,15 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+if _HAS_WHITENOISE:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -141,12 +164,15 @@ SIMPLE_JWT = {
 # CORS_ALLOWED_ORIGINS avec la/les origine(s) exacte(s) de vos clients.
 CORS_ALLOW_ALL_ORIGINS = config("CORS_ALLOW_ALL_ORIGINS", default=True, cast=bool)
 CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", default="", cast=Csv())
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
 # ---- Securite production ----
 # Actives automatiquement des que DEBUG=False (donc en production), sans
 # casser le confort de developpement en local.
 if not DEBUG:
-    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+    # False par defaut chez o2switch (Passenger) pour eviter une boucle HTTPS.
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=False, cast=bool)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 jours
@@ -155,6 +181,8 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
     CORS_ALLOW_ALL_ORIGINS = False
+    if not CSRF_TRUSTED_ORIGINS and CORS_ALLOWED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
 
 # ---- Upload de fichiers (logo entreprise) : limites anti-abus ----
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5 Mo

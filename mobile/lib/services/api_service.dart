@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,13 +14,33 @@ class ApiService {
   ApiService._();
   static final ApiService instance = ApiService._();
 
-  static const String baseUrl = String.fromEnvironment(
+  static const String _definedUrl = String.fromEnvironment(
     'DEVIPRO_API_URL',
     defaultValue: 'http://10.0.2.2:8000/api',
   );
 
+  String _runtimeUrl = '';
   final _storage = const FlutterSecureStorage();
   bool isStaff = false;
+
+  String get baseUrl {
+    final url = _runtimeUrl.isNotEmpty ? _runtimeUrl : _definedUrl;
+    return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+  }
+
+  /// Sur le web, lit `/config.json` (modifiable sur o2switch sans recompiler).
+  Future<void> loadConfig() async {
+    if (!kIsWeb) return;
+    try {
+      final res = await http.get(Uri.base.resolve('config.json'));
+      if (res.statusCode != 200) return;
+      final data = jsonDecode(res.body);
+      final url = data is Map ? (data['apiUrl']?.toString().trim() ?? '') : '';
+      if (url.startsWith('http') && !url.contains('VOTRE-DOMAINE')) {
+        _runtimeUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+      }
+    } catch (_) {}
+  }
 
   Future<void> _saveTokens(Map<String, dynamic> body) async {
     await _storage.write(key: 'access_token', value: body['access']);
@@ -188,15 +209,25 @@ class ApiService {
 
   Future<dynamic> myCompany() => _get('/companies/me/');
 
-  Future<dynamic> updateMyCompany(Map<String, String> fields, {String? logoPath}) async {
-    if (logoPath == null || logoPath.isEmpty) {
+  Future<dynamic> updateMyCompany(
+    Map<String, String> fields, {
+    String? logoPath,
+    List<int>? logoBytes,
+    String logoName = 'logo.png',
+  }) async {
+    final hasFile = (logoPath != null && logoPath.isNotEmpty) || (logoBytes != null && logoBytes.isNotEmpty);
+    if (!hasFile) {
       return _patch('/companies/me/', fields);
     }
     final token = await _storage.read(key: 'access_token');
     final req = http.MultipartRequest('PATCH', Uri.parse('$baseUrl/companies/me/'));
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
     req.fields.addAll(fields);
-    req.files.add(await http.MultipartFile.fromPath('logo', logoPath));
+    if (logoBytes != null && logoBytes.isNotEmpty) {
+      req.files.add(http.MultipartFile.fromBytes('logo', logoBytes, filename: logoName));
+    } else {
+      req.files.add(await http.MultipartFile.fromPath('logo', logoPath!));
+    }
     final streamed = await req.send();
     final res = await http.Response.fromStream(streamed);
     return _handle(res);

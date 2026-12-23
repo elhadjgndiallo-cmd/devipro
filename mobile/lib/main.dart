@@ -1,16 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/splash/splash_screen.dart';
+import 'services/api_service.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Sécurité : interdit les captures d'écran / aperçus récents sur les
-  // écrans sensibles pourrait être ajouté ici avec un plugin dédié
-  // (ex: flutter_windowmanager) si l'app manipule des données financières
-  // sensibles en production.
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await ApiService.instance.loadConfig();
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
   runApp(const DeviProApp());
 }
 

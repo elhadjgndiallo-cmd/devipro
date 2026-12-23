@@ -2,6 +2,7 @@
 venv/
 .venv/
 .env
+.env.o2switch
 __pycache__/
 *.pyc
 

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -42,7 +42,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   Color _accent = AppColors.gold;
   DocShape _shape = DocShape.classic;
   String _logoUrl = '';
-  String? _logoPath;
+  Uint8List? _logoBytes;
+  String _logoName = 'logo.png';
   bool _loading = true;
   bool _saving = false;
 
@@ -89,7 +90,11 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   Future<void> _pickLogo() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 85);
     if (picked == null) return;
-    setState(() => _logoPath = picked.path);
+    final bytes = await picked.readAsBytes();
+    setState(() {
+      _logoBytes = bytes;
+      _logoName = picked.name.isEmpty ? 'logo.png' : picked.name;
+    });
   }
 
   Future<void> _save() async {
@@ -110,7 +115,8 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
           'accent_color': colorToHex(_accent),
           'doc_shape': _shape.apiValue,
         },
-        logoPath: _logoPath,
+        logoBytes: _logoBytes,
+        logoName: _logoName,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Entreprise mise à jour.')));
@@ -146,10 +152,10 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
                         borderRadius: BorderRadius.circular(_shape == DocShape.rounded ? 24 : 12),
                         border: Border.all(color: AppColors.line, width: 1.5),
                       ),
-                      child: _logoPath != null
+                      child: _logoBytes != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: Image.file(File(_logoPath!), width: 92, height: 92, fit: BoxFit.cover),
+                              child: Image.memory(_logoBytes!, width: 92, height: 92, fit: BoxFit.cover),
                             )
                           : (_logoUrl.isNotEmpty
                               ? ClipRRect(
