@@ -1,6 +1,7 @@
 .dart_tool/
 .packages
 build/
+# Le site compile est versionne a la racine : /web-dist (pour git clone sur o2switch)
 .flutter-plugins
 .flutter-plugins-dependencies
 *.iml
