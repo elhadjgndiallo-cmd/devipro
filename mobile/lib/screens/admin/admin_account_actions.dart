@@ -58,7 +58,7 @@ class _AdminAccountSheetState extends State<_AdminAccountSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Suspendre ce compte ?'),
-        content: Text('${_company.companyName} ne pourra plus se connecter.'),
+        content: Text('${_company.companyName} ne pourra plus utiliser l’application.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           TextButton(

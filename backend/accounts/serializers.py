@@ -2,19 +2,41 @@ import re
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 User = get_user_model()
 
 
 class UserSerializer(serializers.ModelSerializer):
+    company_status = serializers.SerializerMethodField()
+    active_until = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ["id", "email", "username", "phone", "is_staff", "date_joined"]
-        read_only_fields = ["id", "is_staff", "date_joined"]
+        fields = [
+            "id", "email", "username", "phone", "is_staff", "date_joined",
+            "company_status", "active_until",
+        ]
+        read_only_fields = ["id", "is_staff", "date_joined", "company_status", "active_until"]
+
+    def _company(self, obj):
+        from companies.models import company_of
+
+        return company_of(obj)
+
+    def get_company_status(self, obj):
+        company = self._company(obj)
+        if company is None:
+            return None
+        company.expire_if_needed()
+        return company.status
+
+    def get_active_until(self, obj):
+        company = self._company(obj)
+        if company is None or not company.active_until:
+            return None
+        return company.active_until.isoformat()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -58,27 +80,30 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         from companies.models import Company
 
-        Company.objects.create(user=user, company_name=company_name)
+        Company.objects.create(
+            user=user,
+            company_name=company_name,
+            status=Company.Status.PENDING,
+        )
         return user
 
 
 class DeviProTokenObtainPairSerializer(TokenObtainPairSerializer):
-    """Refuse la connexion si le compte entreprise est suspendu ou expire."""
+    """Ajoute le statut entreprise au token. L'acces aux services est filtre ailleurs."""
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        if self.user.is_staff or self.user.is_superuser:
-            return data
-        company = getattr(self.user, "company", None)
-        if company is None:
-            return data
-        today = timezone.localdate()
-        if company.active_until and company.active_until < today:
-            if company.status != company.Status.SUSPENDED:
-                company.status = company.Status.SUSPENDED
-                company.save(update_fields=["status"])
-        if company.status == company.Status.SUSPENDED:
-            raise AuthenticationFailed(
-                "Ce compte est suspendu. Contactez un administrateur."
+        data["is_staff"] = bool(self.user.is_staff or self.user.is_superuser)
+        from companies.models import company_of
+
+        company = company_of(self.user)
+        if company is not None:
+            company.expire_if_needed()
+            data["company_status"] = company.status
+            data["active_until"] = (
+                company.active_until.isoformat() if company.active_until else None
             )
+        else:
+            data["company_status"] = None
+            data["active_until"] = None
         return data

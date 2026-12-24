@@ -1,7 +1,18 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
+from django.utils import timezone
+
+
+def company_of(user):
+    if user is None:
+        return None
+    try:
+        return user.company
+    except ObjectDoesNotExist:
+        return None
 
 
 class Company(models.Model):
@@ -46,6 +57,35 @@ class Company(models.Model):
 
     def __str__(self):
         return self.company_name
+
+    @classmethod
+    def expire_overdue(cls):
+        """Desactive en masse les comptes dont la date de fin est passee."""
+        cls.objects.filter(
+            status=cls.Status.ACTIVE,
+            active_until__isnull=False,
+            active_until__lt=timezone.localdate(),
+            user__is_staff=False,
+            user__is_superuser=False,
+        ).update(status=cls.Status.SUSPENDED)
+
+    def expire_if_needed(self):
+        """Passe le compte en suspendu si la date de fin est depassee."""
+        user = getattr(self, "user", None)
+        if user is not None and (user.is_staff or user.is_superuser):
+            return
+        if not self.active_until:
+            return
+        if self.active_until < timezone.localdate() and self.status == self.Status.ACTIVE:
+            self.status = self.Status.SUSPENDED
+            self.save(update_fields=["status"])
+
+    def is_usable(self):
+        self.expire_if_needed()
+        user = getattr(self, "user", None)
+        if user is not None and (user.is_staff or user.is_superuser):
+            return True
+        return self.status == self.Status.ACTIVE
 
     @property
     def quotes_count(self):

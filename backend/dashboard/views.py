@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from companies.models import Company
+from companies.permissions import IsCompanyActive
 from invoices.models import Invoice
 from quotes.models import Quote
 from support.models import SupportTicket
@@ -18,7 +19,7 @@ class MyStatsView(APIView):
     KPIs de l'ecran "Statistiques" (mode utilisateur) et du tableau de bord.
     """
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
 
     def get(self, request):
         company = request.user.company
@@ -71,6 +72,7 @@ class AdminStatsView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
     def get(self, request):
+        Company.expire_overdue()
         now = timezone.now()
         last_7_days = now - timedelta(days=7)
         last_30_days = now - timedelta(days=30)

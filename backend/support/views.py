@@ -1,5 +1,7 @@
 from rest_framework import permissions, viewsets
 
+from companies.permissions import IsCompanyActive
+
 from .models import SupportTicket
 from .serializers import SupportTicketSerializer
 
@@ -11,7 +13,7 @@ class SupportTicketViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = SupportTicketSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
 
     def get_queryset(self):
         if self.request.user.is_staff:

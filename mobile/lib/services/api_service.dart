@@ -22,6 +22,11 @@ class ApiService {
   String _runtimeUrl = '';
   final _storage = const FlutterSecureStorage();
   bool isStaff = false;
+  String companyStatus = '';
+  String? activeUntil;
+
+  bool get canUseApp => isStaff || companyStatus == 'active';
+  bool get isCompanyPending => companyStatus == 'pending';
 
   String get baseUrl {
     final url = _runtimeUrl.isNotEmpty ? _runtimeUrl : _definedUrl;
@@ -69,7 +74,11 @@ class ApiService {
     if (res.statusCode != 200) {
       throw ApiException(_formatApiError(res.body, 'Identifiants incorrects'));
     }
-    await _saveTokens(jsonDecode(res.body));
+    final body = jsonDecode(res.body);
+    await _saveTokens(body);
+    if (body is Map) {
+      _applyAccess(Map<String, dynamic>.from(body));
+    }
     await me();
   }
 
@@ -114,6 +123,8 @@ class ApiService {
       }
     }
     isStaff = false;
+    companyStatus = '';
+    activeUntil = null;
     await _storage.deleteAll();
   }
 
@@ -122,11 +133,26 @@ class ApiService {
   Future<Map<String, dynamic>?> me() async {
     final raw = await _get('/auth/me/');
     if (raw is Map) {
-      isStaff = raw['is_staff'] == true;
-      return Map<String, dynamic>.from(raw);
+      final data = Map<String, dynamic>.from(raw);
+      _applyAccess(data);
+      return data;
     }
     isStaff = false;
+    companyStatus = '';
+    activeUntil = null;
     return null;
+  }
+
+  void _applyAccess(Map<String, dynamic> data) {
+    isStaff = data['is_staff'] == true;
+    final status = data['company_status']?.toString().trim() ?? '';
+    if (status.isNotEmpty) companyStatus = status;
+    final until = data['active_until']?.toString().trim();
+    if (until != null && until.isNotEmpty) {
+      activeUntil = until;
+    } else if (data.containsKey('active_until')) {
+      activeUntil = null;
+    }
   }
 
   // ---------------- Generic helpers ----------------
@@ -265,9 +291,9 @@ class ApiService {
   Future<dynamic> invoice(String id) => _get('/invoices/$id/');
   Future<dynamic> createPayment(Map<String, dynamic> payload) => _post('/payments/', payload);
   Future<dynamic> suspendCompany(String id) => _post('/companies/$id/suspend/', {});
-  Future<dynamic> activateCompany(String id, {String? activeUntil}) => _post(
+  Future<dynamic> activateCompany(String id, {required String activeUntil}) => _post(
         '/companies/$id/activate/',
-        {if (activeUntil != null && activeUntil.isNotEmpty) 'active_until': activeUntil},
+        {'active_until': activeUntil},
       );
   Future<void> deleteCompany(String id) async {
     await _delete('/companies/$id/');

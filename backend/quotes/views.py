@@ -2,6 +2,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from companies.permissions import IsCompanyActive
 from invoices.models import Invoice
 
 from .models import Quote
@@ -15,7 +16,7 @@ class QuoteViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = QuoteSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
 
     def get_queryset(self):
         return (

@@ -71,4 +71,4 @@ class MeView(generics.RetrieveUpdateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        return self.request.user
+        return User.objects.select_related("company").get(pk=self.request.user.pk)

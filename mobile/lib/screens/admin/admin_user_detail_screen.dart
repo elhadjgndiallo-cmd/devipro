@@ -25,8 +25,8 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
         title: Text(suspending ? 'Suspendre ce compte ?' : 'Réactiver ce compte ?'),
         content: Text(
           suspending
-              ? "${widget.company.companyName} ne pourra plus se connecter tant que le compte est suspendu."
-              : "${widget.company.companyName} retrouvera l'accès à son compte.",
+              ? "${widget.company.companyName} ne pourra plus utiliser l’application tant que le compte est suspendu."
+              : "${widget.company.companyName} retrouvera l’accès jusqu’à la date de fin que vous choisirez.",
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
@@ -47,7 +47,22 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
       if (suspending) {
         await ApiService.instance.suspendCompany(widget.company.id);
       } else {
-        await ApiService.instance.activateCompany(widget.company.id);
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: DateTime.now().add(const Duration(days: 365)),
+          firstDate: DateTime.now(),
+          lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+          helpText: 'Date de fin d’activation',
+          cancelText: 'Annuler',
+          confirmText: 'Valider',
+        );
+        if (picked == null) {
+          if (mounted) setState(() => _loading = false);
+          return;
+        }
+        final ymd =
+            '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        await ApiService.instance.activateCompany(widget.company.id, activeUntil: ymd);
       }
       setState(() => _status = suspending ? CompanyStatus.suspended : CompanyStatus.active);
     } catch (_) {

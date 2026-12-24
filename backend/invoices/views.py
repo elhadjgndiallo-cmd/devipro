@@ -1,12 +1,14 @@
 from rest_framework import permissions, viewsets
 
+from companies.permissions import IsCompanyActive
+
 from .models import Invoice
 from .serializers import InvoiceSerializer
 
 
 class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = InvoiceSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
 
     def get_queryset(self):
         return (

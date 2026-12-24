@@ -1,12 +1,14 @@
 from rest_framework import permissions, viewsets
 
+from companies.permissions import IsCompanyActive
+
 from .models import Service
 from .serializers import ServiceSerializer
 
 
 class ServiceViewSet(viewsets.ModelViewSet):
     serializer_class = ServiceSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
 
     def get_queryset(self):
         return Service.objects.filter(company__user=self.request.user)

@@ -7,6 +7,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from .models import Company
+from .permissions import IsCompanyActive
 from .serializers import CompanyAdminSerializer, CompanySerializer
 
 User = get_user_model()
@@ -27,8 +28,13 @@ class CompanyViewSet(viewsets.ModelViewSet):
     """
 
     queryset = Company.objects.select_related("user").all().order_by("-created_at")
-    permission_classes = [permissions.IsAuthenticated, IsAdminOrOwner]
+    permission_classes = [permissions.IsAuthenticated, IsAdminOrOwner, IsCompanyActive]
     parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    def get_permissions(self):
+        if getattr(self, "action", None) == "me" and self.request.method == "GET":
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
 
     def get_serializer_class(self):
         if self.request.user.is_staff:
@@ -36,6 +42,7 @@ class CompanyViewSet(viewsets.ModelViewSet):
         return CompanySerializer
 
     def get_queryset(self):
+        Company.expire_overdue()
         qs = Company.objects.select_related("user").order_by("-created_at")
         if self.request.user.is_staff:
             return qs
@@ -79,9 +86,9 @@ class CompanyViewSet(viewsets.ModelViewSet):
         company = self.get_object()
         until_raw = request.data.get("active_until") or None
         until = parse_date(str(until_raw)) if until_raw else None
-        if until_raw and until is None:
-            return Response({"detail": "Date de fin invalide."}, status=400)
-        if until and until < timezone.localdate():
+        if not until_raw or until is None:
+            return Response({"detail": "Indiquez une date de fin d'activation."}, status=400)
+        if until < timezone.localdate():
             return Response({"detail": "La date de fin doit etre aujourd'hui ou plus tard."}, status=400)
         company.status = Company.Status.ACTIVE
         company.active_until = until
