@@ -8,7 +8,6 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../devis/devis_detail_screen.dart';
 import '../stats/stats_screen.dart';
-import '../support/user_support_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int> onNavigateToTab;
@@ -110,43 +109,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 8),
                   Expanded(child: StatCard.outline(label: S.t('unpaid'), value: unpaid)),
                 ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Material(
-                color: AppColors.paper,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const UserSupportScreen()),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(color: AppColors.gold, width: 1.4),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.support_agent_rounded, color: AppColors.gold, size: 28),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(S.t('helpTitle'), style: AppFonts.body(size: 14, weight: FontWeight.w700, color: AppColors.navy)),
-                              const SizedBox(height: 2),
-                              Text(S.t('helpSubtitle'), style: AppFonts.body(size: 12, color: AppColors.inkSoft)),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right, color: AppColors.gold),
-                      ],
-                    ),
-                  ),
                 ),
               ),
             ),

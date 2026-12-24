@@ -108,6 +108,77 @@
       if (document.querySelector('flutter-view')) hideBoot();
     }, 8000);
   </script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    (function () {
+      var KEY = 'devipro_build';
+      var checking = false;
+
+      function loadBootstrap(build) {
+        if (document.getElementById('devi-bootstrap')) return;
+        var s = document.createElement('script');
+        s.id = 'devi-bootstrap';
+        s.async = true;
+        s.src = 'flutter_bootstrap.js?v=' + encodeURIComponent(build || '1');
+        document.body.appendChild(s);
+      }
+
+      function clearAndReload() {
+        var go = function () { window.location.reload(); };
+        var tasks = [];
+        if (window.caches) {
+          tasks.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }));
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }));
+        }
+        Promise.all(tasks).then(go).catch(go);
+      }
+
+      function applyBuild(id, allowReload) {
+        if (!id) {
+          loadBootstrap('1');
+          return;
+        }
+        var prev = localStorage.getItem(KEY);
+        if (allowReload && prev && prev !== id) {
+          localStorage.setItem(KEY, id);
+          clearAndReload();
+          return;
+        }
+        if (prev !== id) localStorage.setItem(KEY, id);
+        loadBootstrap(id);
+      }
+
+      function check(allowReload) {
+        if (checking) return;
+        checking = true;
+        fetch('update.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            var id = data && data.build ? String(data.build) : '';
+            applyBuild(id, allowReload !== false);
+          })
+          .catch(function () { loadBootstrap(localStorage.getItem(KEY) || '1'); })
+          .finally(function () { checking = false; });
+      }
+
+      check(false);
+      setInterval(function () { check(true); }, 20000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) check(true);
+      });
+      window.addEventListener('focus', function () { check(true); });
+      if (navigator.serviceWorker) {
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          window.location.reload();
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
+
