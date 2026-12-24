@@ -4,18 +4,26 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.static import serve
 
+# Routes API sans le prefixe /api.
+# En local : /api/auth/...  (runserver)
+# Sur o2switch : Application URL = /api  -> Passenger retire /api,
+# donc PATH_INFO = /auth/...  (sans le prefixe).
+api_urlpatterns = [
+    path("auth/", include("accounts.urls")),
+    path("companies/", include("companies.urls")),
+    path("clients/", include("clients.urls")),
+    path("catalog/", include("catalog.urls")),
+    path("quotes/", include("quotes.urls")),
+    path("invoices/", include("invoices.urls")),
+    path("payments/", include("payments.urls")),
+    path("support/", include("support.urls")),
+    path("dashboard/", include("dashboard.urls")),
+]
+
 urlpatterns = [
     path("admin/", admin.site.urls),
-
-    path("api/auth/", include("accounts.urls")),
-    path("api/companies/", include("companies.urls")),
-    path("api/clients/", include("clients.urls")),
-    path("api/catalog/", include("catalog.urls")),
-    path("api/quotes/", include("quotes.urls")),
-    path("api/invoices/", include("invoices.urls")),
-    path("api/payments/", include("payments.urls")),
-    path("api/support/", include("support.urls")),
-    path("api/dashboard/", include("dashboard.urls")),
+    path("api/", include(api_urlpatterns)),
+    path("", include(api_urlpatterns)),
 ]
 
 if settings.DEBUG:
