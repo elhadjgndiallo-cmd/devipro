@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/install_app_button.dart';
 import '../auth/login_screen.dart';
 import '../catalogue/catalogue_screen.dart';
 import 'company_edit_screen.dart';
@@ -132,6 +133,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             child: _settingsRow('Catalogue de services', '→'),
           ),
           const SectionLabel('Compte'),
+          const InstallAppButton(outlined: false),
           _settingsRow('Notifications', 'Activées'),
           _settingsRow('Langue', 'Français'),
           if (_isStaff)

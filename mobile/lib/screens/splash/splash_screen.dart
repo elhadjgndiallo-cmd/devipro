@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/brand_logo.dart';
+import '../../widgets/install_app_button.dart';
 import '../auth/login_screen.dart';
 
 class SplashScreen extends StatelessWidget {
@@ -15,29 +17,34 @@ class SplashScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 96,
-                height: 96,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.goldLight, width: 2.5),
-                ),
-                child: Text('D', style: AppFonts.display(size: 30, weight: FontWeight.w700, color: AppColors.goldLight)),
-              ),
+              const BrandLogo(size: 96, radius: 24),
               const SizedBox(height: 22),
               Text('DEVI PRO', style: AppFonts.display(size: 30, weight: FontWeight.w600, color: AppColors.paper)),
               const SizedBox(height: 8),
               Text('DEVIS · FACTURES · PAIEMENTS',
                   style: AppFonts.mono(size: 11.5, color: AppColors.goldLight).copyWith(letterSpacing: 1.2)),
               const SizedBox(height: 40),
-              TextButton(
-                onPressed: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+              SizedBox(
+                width: 300,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.paper,
+                        side: const BorderSide(color: AppColors.goldLight, width: 1.2),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: Text('Entrer →',
+                          style: AppFonts.mono(size: 12, color: AppColors.paper).copyWith(letterSpacing: 1)),
+                    ),
+                    const SizedBox(height: 12),
+                    const InstallAppButton(onDark: true),
+                  ],
                 ),
-                child: Text('Entrer →',
-                    style: AppFonts.mono(size: 11, color: AppColors.paper.withOpacity(0.7))
-                        .copyWith(decoration: TextDecoration.underline)),
               ),
             ],
           ),

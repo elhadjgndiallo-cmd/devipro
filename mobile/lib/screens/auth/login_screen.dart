@@ -4,6 +4,8 @@ import 'package:flutter/gestures.dart';
 import '../../root/app_shell.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/brand_logo.dart';
+import '../../widgets/install_app_button.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 
@@ -77,6 +79,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 24),
+                  const Center(child: BrandLogo(size: 84, radius: 20)),
+                  const SizedBox(height: 18),
                   Text('Bon retour',
                       textAlign: TextAlign.center,
                       style: AppFonts.display(size: 26, weight: FontWeight.w700, color: AppColors.navy)),
@@ -147,6 +151,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           )
                         : const Text('Se connecter'),
                   ),
+                  const SizedBox(height: 12),
+                  const InstallAppButton(),
                   const SizedBox(height: 16),
                   Center(
                     child: RichText(
