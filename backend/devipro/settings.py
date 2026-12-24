@@ -5,9 +5,11 @@ Django settings for the DEVI PRO backend (devis & facturation).
 from datetime import timedelta
 from pathlib import Path
 
-from decouple import Csv, config
+from decouple import Config, Csv, RepositoryEnv, config as _env_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+_ENV_FILE = BASE_DIR / ".env"
+config = Config(RepositoryEnv(str(_ENV_FILE))) if _ENV_FILE.exists() else _env_config
 
 SECRET_KEY = config("SECRET_KEY", default="dev-insecure-secret-key-change-me")
 DEBUG = config("DEBUG", default=True, cast=bool)
