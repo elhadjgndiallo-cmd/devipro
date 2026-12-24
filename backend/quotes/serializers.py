@@ -1,6 +1,7 @@
 from datetime import date, datetime
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -74,15 +75,32 @@ class QuoteSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         items_data = validated_data.pop("items")
-        company = self.context["request"].user.company
+        user = self.context["request"].user
+        try:
+            company = user.company
+        except ObjectDoesNotExist:
+            raise serializers.ValidationError(
+                {"detail": "Aucune entreprise n'est associée à ce compte."}
+            )
         validated_data["date"] = _as_date(validated_data.get("date"))
         if validated_data.get("expiration_date") is not None:
             validated_data["expiration_date"] = _as_date(validated_data["expiration_date"])
-        quote = Quote.objects.create(company=company, **validated_data)
-        for item_data in items_data:
-            QuoteItem.objects.create(quote=quote, **item_data)
-        quote.refresh_from_db()
-        return quote
+
+        last_error = None
+        for _ in range(8):
+            try:
+                with transaction.atomic():
+                    quote = Quote.objects.create(company=company, **validated_data)
+                    for item_data in items_data:
+                        QuoteItem.objects.create(quote=quote, **item_data)
+                    quote.refresh_from_db()
+                    return quote
+            except IntegrityError as exc:
+                last_error = exc
+                validated_data.pop("number", None)
+        raise serializers.ValidationError(
+            {"detail": "Impossible d'attribuer un numéro de devis. Réessayez."}
+        ) from last_error
 
     def update(self, instance, validated_data):
         items_data = validated_data.pop("items", None)

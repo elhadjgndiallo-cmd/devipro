@@ -123,8 +123,13 @@ if _HAS_WHITENOISE:
             "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
-MEDIA_URL = "/media/"
+# En local : /media/...  |  o2switch (Passenger URL /api) : /api/media/...
+MEDIA_URL = "/media/" if DEBUG else "/api/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+try:
+    MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

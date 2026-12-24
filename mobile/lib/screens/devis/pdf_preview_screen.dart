@@ -5,6 +5,7 @@ import '../../services/api_service.dart';
 import '../../services/quote_pdf.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/company_logo.dart';
 
 class PdfPreviewScreen extends StatefulWidget {
   final Quote quote;
@@ -241,22 +242,19 @@ class _DocumentBody extends StatelessWidget {
     final identity = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (company.logoUrl.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(company.docShape == DocShape.rounded ? 12 : 4),
-              child: Image.network(
-                company.logoUrl,
-                width: 44,
-                height: 44,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _initialsBox(onBrand),
-              ),
-            ),
-          )
-        else
-          Padding(padding: const EdgeInsets.only(right: 10), child: _initialsBox(onBrand)),
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: company.logoUrl.isNotEmpty
+              ? CompanyLogo(
+                  url: company.logoUrl,
+                  initials: company.initials,
+                  size: 44,
+                  radius: company.docShape == DocShape.rounded ? 12 : 4,
+                  background: onBrand ? Colors.white24 : accent,
+                  foreground: onBrand ? Colors.white : brand,
+                )
+              : _initialsBox(onBrand),
+        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

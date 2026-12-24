@@ -39,6 +39,8 @@ class CompanySerializer(serializers.ModelSerializer):
             return None
         request = self.context.get("request")
         url = obj.logo.url
+        if url.startswith("/media/") and not url.startswith("/api/media/"):
+            url = f"/api{url}"
         if request is not None:
             return request.build_absolute_uri(url)
         return url

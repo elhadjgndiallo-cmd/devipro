@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/company_logo.dart';
 import '../../widgets/install_app_button.dart';
 import '../auth/login_screen.dart';
 import '../catalogue/catalogue_screen.dart';
@@ -90,17 +91,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
             decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(AppRadius.lg)),
             child: Column(
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(16)),
-                  child: _company.logoUrl.isNotEmpty
-                      ? Image.network(_company.logoUrl, width: 64, height: 64, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Text(_company.initials,
-                              style: AppFonts.display(size: 22, weight: FontWeight.w700, color: brand)))
-                      : Text(_company.initials, style: AppFonts.display(size: 22, weight: FontWeight.w700, color: brand)),
+                CompanyLogo(
+                  url: _company.logoUrl,
+                  initials: _company.initials,
+                  size: 64,
+                  radius: 16,
+                  background: accent,
+                  foreground: brand,
                 ),
                 const SizedBox(height: 10),
                 Text(

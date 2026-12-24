@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/company_logo.dart';
 
 class CompanyEditScreen extends StatefulWidget {
   const CompanyEditScreen({super.key});
@@ -158,11 +159,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
                               child: Image.memory(_logoBytes!, width: 92, height: 92, fit: BoxFit.cover),
                             )
                           : (_logoUrl.isNotEmpty
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.network(_logoUrl, width: 92, height: 92, fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const Icon(Icons.add_a_photo_outlined)),
-                                )
+                              ? CompanyLogo(url: _logoUrl, size: 92, radius: 10)
                               : const Icon(Icons.add_a_photo_outlined, color: AppColors.inkSoft)),
                     ),
                   ),

@@ -140,10 +140,6 @@ addEventListener("message", eventListener);
 _flutter.buildConfig = {"engineRevision":"59aa584fdf100e6c78c785d8a5b565d1de4b48ab","builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"}]};
 
     _flutter.loader.load({
-      serviceWorkerSettings: {
-        serviceWorkerVersion: "493661130" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */,
-        timeoutMillis: 400
-      },
       config: {
         useLocalCanvasKit: true
       },
@@ -154,6 +150,11 @@ _flutter.buildConfig = {"engineRevision":"59aa584fdf100e6c78c785d8a5b565d1de4b48
         await appRunner.runApp();
         var boot = document.getElementById('boot');
         if (boot) boot.remove();
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register(
+            'flutter_service_worker.js?v="2904753659" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */'
+          ).catch(function () {});
+        }
       }
     });
   </script>

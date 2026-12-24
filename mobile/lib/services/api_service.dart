@@ -202,9 +202,21 @@ class ApiService {
 
   String resolveMedia(String? path) {
     if (path == null || path.isEmpty || path == 'null') return '';
-    if (path.startsWith('http://') || path.startsWith('https://')) return path;
-    if (!path.startsWith('/')) return '$origin/$path';
-    return '$origin$path';
+    var p = path.trim();
+    if (p.startsWith('http://') || p.startsWith('https://')) {
+      final uri = Uri.tryParse(p);
+      if (uri == null) return p;
+      var loc = uri.path;
+      if (loc.startsWith('/media/') && !loc.startsWith('/api/media/')) {
+        loc = '/api$loc';
+      }
+      return uri.replace(path: loc).toString();
+    }
+    if (!p.startsWith('/')) p = '/$p';
+    if (p.startsWith('/media/') && !p.startsWith('/api/media/')) {
+      p = '/api$p';
+    }
+    return '$origin$p';
   }
 
   Future<dynamic> myCompany() => _get('/companies/me/');

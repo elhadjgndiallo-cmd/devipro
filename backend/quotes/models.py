@@ -22,7 +22,7 @@ class Quote(models.Model):
     client = models.ForeignKey(
         "clients.Client", on_delete=models.CASCADE, related_name="quotes"
     )
-    number = models.CharField(max_length=30, unique=True, editable=False)
+    number = models.CharField(max_length=30, editable=False)
     date = models.DateField(default=timezone.localdate)
     expiration_date = models.DateField(null=True, blank=True)
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("18.00"))
@@ -33,6 +33,12 @@ class Quote(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "number"],
+                name="uniq_quote_number_per_company",
+            ),
+        ]
 
     def __str__(self):
         return self.number
@@ -44,8 +50,20 @@ class Quote(models.Model):
 
     def _generate_number(self):
         year = timezone.now().year
-        count = Quote.objects.filter(company=self.company, number__contains=str(year)).count() + 1
-        return f"DV-{year}-{count:03d}"
+        prefix = f"DV-{year}-"
+        last = (
+            Quote.objects.filter(company=self.company, number__startswith=prefix)
+            .order_by("-number")
+            .values_list("number", flat=True)
+            .first()
+        )
+        n = 1
+        if last:
+            try:
+                n = int(str(last).rsplit("-", 1)[-1]) + 1
+            except ValueError:
+                n = Quote.objects.filter(company=self.company, number__startswith=prefix).count() + 1
+        return f"{prefix}{n:03d}"
 
     @property
     def subtotal(self):
