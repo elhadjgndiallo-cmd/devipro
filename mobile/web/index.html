@@ -14,31 +14,53 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="DEVI PRO">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
   <link rel="icon" type="image/png" href="favicon.png"/>
-
   <title>DEVI PRO</title>
   <link rel="manifest" href="manifest.json">
+
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" type="application/wasm" crossorigin>
+
   <style>
     html, body {
       margin: 0;
       height: 100%;
       background: #1B2A4A;
+      font-family: system-ui, Segoe UI, sans-serif;
     }
     #boot {
       position: fixed;
       inset: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 18px;
       background: #1B2A4A;
       z-index: 9999;
+      color: #F0C862;
     }
     #boot img {
-      width: 96px;
-      height: 96px;
-      border-radius: 22px;
+      width: 88px;
+      height: 88px;
+      border-radius: 20px;
     }
+    #boot .spin {
+      width: 22px;
+      height: 22px;
+      border: 2px solid rgba(240, 200, 98, 0.25);
+      border-top-color: #F0C862;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    #boot p {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
   <script>
     window._deviDeferredPrompt = null;
@@ -74,13 +96,31 @@
   </script>
 </head>
 <body>
-  <div id="boot"><img src="favicon.png" alt="DEVI PRO"></div>
+  <div id="boot">
+    <img src="favicon.png" alt="DEVI PRO">
+    <div class="spin" aria-hidden="true"></div>
+    <p>Chargement</p>
+  </div>
   <script>
-    window.addEventListener('flutter-first-frame', function () {
-      var boot = document.getElementById('boot');
-      if (boot) boot.remove();
+    {{flutter_js}}
+    {{flutter_build_config}}
+    _flutter.loader.load({
+      serviceWorkerSettings: {
+        serviceWorkerVersion: {{flutter_service_worker_version}},
+        timeoutMillis: 400
+      },
+      config: {
+        useLocalCanvasKit: true
+      },
+      onEntrypointLoaded: async function (engineInitializer) {
+        const appRunner = await engineInitializer.initializeEngine({
+          useLocalCanvasKit: true
+        });
+        await appRunner.runApp();
+        var boot = document.getElementById('boot');
+        if (boot) boot.remove();
+      }
     });
   </script>
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
