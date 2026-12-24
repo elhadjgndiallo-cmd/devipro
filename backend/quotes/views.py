@@ -24,6 +24,15 @@ class QuoteViewSet(viewsets.ModelViewSet):
             .prefetch_related("items")
         )
 
+    @action(detail=True, methods=["post"], url_path="save")
+    def save_quote(self, request, pk=None):
+        """POST /quotes/{id}/save/  — mise a jour (evite PATCH, souvent bloque chez o2switch)."""
+        quote = self.get_object()
+        serializer = self.get_serializer(quote, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
     @action(detail=True, methods=["post"])
     def convert_to_invoice(self, request, pk=None):
         quote = self.get_object()

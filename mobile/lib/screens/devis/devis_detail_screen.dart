@@ -196,7 +196,7 @@ class _DevisDetailScreenState extends State<DevisDetailScreen> {
                     Expanded(
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.navy),
-                        onPressed: quote.status == QuoteStatus.paye || quote.hasInvoice ? null : _edit,
+                        onPressed: quote.status == QuoteStatus.paye ? null : _edit,
                         child: const Text('Modifier'),
                       ),
                     ),

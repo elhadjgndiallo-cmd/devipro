@@ -108,12 +108,19 @@ class QuoteSerializer(serializers.ModelSerializer):
             validated_data["date"] = _as_date(validated_data.get("date"))
         if validated_data.get("expiration_date") is not None:
             validated_data["expiration_date"] = _as_date(validated_data["expiration_date"])
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
-
-        if items_data is not None:
-            instance.items.all().delete()
-            for item_data in items_data:
-                QuoteItem.objects.create(quote=instance, **item_data)
+        with transaction.atomic():
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.save()
+            if items_data is not None:
+                instance.items.all().delete()
+                for item_data in items_data:
+                    item_data.pop("id", None)
+                    item_data.pop("amount", None)
+                    QuoteItem.objects.create(quote=instance, **item_data)
+            instance.refresh_from_db()
+            invoice = self._invoice(instance)
+            if invoice is not None:
+                invoice.total = instance.total
+                invoice.save(update_fields=["total"])
         return instance

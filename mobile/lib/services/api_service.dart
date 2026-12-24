@@ -258,7 +258,7 @@ class ApiService {
 
   Future<dynamic> createQuote(Map<String, dynamic> payload) => _post('/quotes/', payload);
   Future<dynamic> updateQuote(String id, Map<String, dynamic> payload) =>
-      _patch('/quotes/$id/', payload);
+      _post('/quotes/$id/save/', payload);
   Future<dynamic> markQuotePaid(String id) => _post('/quotes/$id/mark_paid/', {});
   Future<dynamic> convertToInvoice(String id) => _post('/quotes/$id/convert_to_invoice/', {});
   Future<List<dynamic>> invoices() async => _asList(await _get('/invoices/'));
