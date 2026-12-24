@@ -487,15 +487,53 @@ class CompanyProfile {
 enum TicketStatus { ouvert, resolu }
 
 class SupportTicket {
+  final String id;
   final String subject;
+  final String message;
   final String company;
-  final String timeAgo;
+  final DateTime createdAt;
   final TicketStatus status;
 
   const SupportTicket({
+    required this.id,
     required this.subject,
+    this.message = '',
     required this.company,
-    required this.timeAgo,
+    required this.createdAt,
     required this.status,
   });
+
+  String get timeAgo {
+    final d = DateTime.now().difference(createdAt.toLocal());
+    if (d.inMinutes < 1) return "à l'instant";
+    if (d.inMinutes < 60) return 'il y a ${d.inMinutes} min';
+    if (d.inHours < 24) return 'il y a ${d.inHours} h';
+    if (d.inDays == 1) return 'hier';
+    if (d.inDays < 7) return 'il y a ${d.inDays} j';
+    final local = createdAt.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+  }
+
+  factory SupportTicket.fromJson(Map<String, dynamic> json) {
+    final statusRaw = json['status']?.toString() ?? 'ouvert';
+    return SupportTicket(
+      id: json['id']?.toString() ?? '',
+      subject: json['subject']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      company: json['company_name']?.toString() ?? '',
+      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),
+      status: statusRaw == 'resolu' ? TicketStatus.resolu : TicketStatus.ouvert,
+    );
+  }
+
+  SupportTicket copyWith({TicketStatus? status}) {
+    return SupportTicket(
+      id: id,
+      subject: subject,
+      message: message,
+      company: company,
+      createdAt: createdAt,
+      status: status ?? this.status,
+    );
+  }
 }

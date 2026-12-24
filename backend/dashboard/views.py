@@ -12,6 +12,25 @@ from invoices.models import Invoice
 from quotes.models import Quote
 from support.models import SupportTicket
 
+_MONTHS_FR = [
+    "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
+    "Juil", "Août", "Sep", "Oct", "Nov", "Déc",
+]
+
+
+def _month_window(now, offset):
+    """Debut / fin du mois a `offset` mois en arriere (0 = mois courant)."""
+    year, month = now.year, now.month - offset
+    while month <= 0:
+        month += 12
+        year -= 1
+    start = now.replace(year=year, month=month, day=1, hour=0, minute=0, second=0, microsecond=0)
+    if month == 12:
+        end = start.replace(year=year + 1, month=1)
+    else:
+        end = start.replace(month=month + 1)
+    return start, end
+
 
 class MyStatsView(APIView):
     """
@@ -51,6 +70,20 @@ class MyStatsView(APIView):
             for choice_value, _ in Quote.Status.choices
         }
 
+        quotes_list = list(quotes)
+        months = []
+        for i in range(5, -1, -1):
+            start, end = _month_window(now, i)
+            paid = [
+                q for q in quotes_list
+                if q.status == "paye" and start <= q.created_at < end
+            ]
+            months.append({
+                "label": _MONTHS_FR[start.month - 1],
+                "revenue": str(sum((q.total for q in paid), Decimal("0.00"))),
+                "quotes": sum(1 for q in quotes_list if start <= q.created_at < end),
+            })
+
         return Response({
             "quotes_this_month": quotes.filter(
                 created_at__year=now.year,
@@ -60,6 +93,7 @@ class MyStatsView(APIView):
             "unpaid_total": str(unpaid_invoices + unpaid_quotes),
             "acceptance_rate": acceptance_rate,
             "by_status": by_status,
+            "months": months,
         })
 
 
@@ -77,10 +111,35 @@ class AdminStatsView(APIView):
         last_7_days = now - timedelta(days=7)
         last_30_days = now - timedelta(days=30)
 
+        months = []
+        for i in range(5, -1, -1):
+            start, end = _month_window(now, i)
+            months.append({
+                "label": _MONTHS_FR[start.month - 1],
+                "new_companies": Company.objects.filter(
+                    created_at__gte=start, created_at__lt=end
+                ).count(),
+                "quotes": Quote.objects.filter(
+                    created_at__gte=start, created_at__lt=end
+                ).count(),
+            })
+
+        quotes_this_month = months[-1]["quotes"] if months else 0
+        quotes_prev_month = months[-2]["quotes"] if len(months) > 1 else 0
+        if quotes_prev_month:
+            growth = round((quotes_this_month - quotes_prev_month) * 100 / quotes_prev_month)
+        else:
+            growth = 100 if quotes_this_month else 0
+
         return Response({
             "active_companies": Company.objects.filter(status="active").count(),
+            "pending_companies": Company.objects.filter(status="pending").count(),
+            "suspended_companies": Company.objects.filter(status="suspended").count(),
             "new_companies_7d": Company.objects.filter(created_at__gte=last_7_days).count(),
             "quotes_last_30d": Quote.objects.filter(created_at__gte=last_30_days).count(),
+            "quotes_this_month": quotes_this_month,
+            "growth_percent": growth,
             "open_tickets": SupportTicket.objects.filter(status="ouvert").count(),
             "total_companies": Company.objects.count(),
+            "months": months,
         })

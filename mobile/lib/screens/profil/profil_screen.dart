@@ -8,6 +8,7 @@ import '../../widgets/company_logo.dart';
 import '../../widgets/install_app_button.dart';
 import '../auth/login_screen.dart';
 import '../catalogue/catalogue_screen.dart';
+import '../support/user_support_screen.dart';
 import 'company_edit_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -130,6 +131,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
             child: _settingsRow('Catalogue de services', '→'),
           ),
           const SectionLabel('Compte'),
+          InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const UserSupportScreen()),
+            ),
+            child: _settingsRow('Aide & signalements', 'Déclarer un problème →'),
+          ),
           const InstallAppButton(outlined: false),
           _settingsRow('Notifications', 'Activées'),
           _settingsRow('Langue', 'Français'),

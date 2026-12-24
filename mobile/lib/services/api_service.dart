@@ -280,7 +280,13 @@ class ApiService {
   Future<List<dynamic>> quotes() async => _asList(await _get('/quotes/'));
   Future<dynamic> quote(String id) => _get('/quotes/$id/');
   Future<List<dynamic>> companies() async => _asList(await _get('/companies/'));
-  Future<List<dynamic>> tickets() async => _asList(await _get('/support/'));
+  Future<List<dynamic>> tickets({bool mine = false}) async =>
+      _asList(await _get(mine ? '/support/?mine=1' : '/support/'));
+
+  Future<dynamic> createTicket({required String subject, required String message}) =>
+      _post('/support/', {'subject': subject, 'message': message});
+
+  Future<dynamic> resolveTicket(String id) => _post('/support/$id/resolve/', {});
 
   Future<dynamic> createQuote(Map<String, dynamic> payload) => _post('/quotes/', payload);
   Future<dynamic> updateQuote(String id, Map<String, dynamic> payload) =>

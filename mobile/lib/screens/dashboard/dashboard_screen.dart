@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../devis/devis_detail_screen.dart';
 import '../stats/stats_screen.dart';
+import '../support/user_support_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int> onNavigateToTab;
@@ -124,6 +125,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
               )
             else
               ...quotes.map((q) => _QuoteRow(quote: q, onChanged: _load)),
+            const SectionLabel('Aide'),
+            InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const UserSupportScreen()),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text('Déclarer un signalement', style: AppFonts.body(size: 13.5, weight: FontWeight.w600)),
+                    ),
+                    Text('→', style: AppFonts.mono(size: 12, color: AppColors.inkSoft)),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

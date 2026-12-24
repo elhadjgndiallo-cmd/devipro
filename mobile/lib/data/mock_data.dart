@@ -107,10 +107,28 @@ class MockData {
     ),
   ];
 
-  static const tickets = [
-    SupportTicket(subject: 'PDF ne se génère pas', company: 'Bâti Électro', timeAgo: 'il y a 2h', status: TicketStatus.ouvert),
-    SupportTicket(subject: 'Erreur de connexion', company: 'Conakry Glass', timeAgo: 'il y a 5h', status: TicketStatus.ouvert),
-    SupportTicket(subject: 'Demande de suppression de compte', company: 'Kaba Transport', timeAgo: 'hier', status: TicketStatus.resolu),
+  static final tickets = [
+    SupportTicket(
+      id: '1',
+      subject: 'PDF ne se génère pas',
+      company: 'Bâti Électro',
+      createdAt: DateTime(2026, 12, 24, 16),
+      status: TicketStatus.ouvert,
+    ),
+    SupportTicket(
+      id: '2',
+      subject: 'Erreur de connexion',
+      company: 'Conakry Glass',
+      createdAt: DateTime(2026, 12, 24, 13),
+      status: TicketStatus.ouvert,
+    ),
+    SupportTicket(
+      id: '3',
+      subject: 'Demande de suppression de compte',
+      company: 'Kaba Transport',
+      createdAt: DateTime(2026, 12, 23),
+      status: TicketStatus.resolu,
+    ),
   ];
 
   static const monthlyRevenue = [0.38, 0.52, 0.44, 0.66, 0.58, 0.88];
