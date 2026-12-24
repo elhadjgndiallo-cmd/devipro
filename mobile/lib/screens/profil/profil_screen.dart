@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../models/models.dart';
 import '../../services/api_service.dart';
+import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/company_logo.dart';
@@ -46,12 +48,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
           email: c.email,
           rccmNif: c.rccmNif,
           currency: c.currency,
+          language: c.language,
           brandColor: c.brandColor,
           accentColor: c.accentColor,
           docShape: c.docShape,
           ownerName: c.ownerName,
         );
       }
+      AppSettings.instance.applyCompany(company);
       setState(() {
         _isStaff = ApiService.instance.isStaff;
         _company = company;
@@ -60,6 +64,38 @@ class _ProfilScreenState extends State<ProfilScreen> {
       if (!mounted) return;
       setState(() => _isStaff = ApiService.instance.isStaff);
     }
+  }
+
+  Future<void> _pickLanguage() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => _ChoiceSheet(
+        title: S.t('chooseLanguage'),
+        options: AppSettings.languages,
+        current: AppSettings.instance.language,
+      ),
+    );
+    if (selected == null) return;
+    await AppSettings.instance.setLanguage(selected);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickCurrency() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => _ChoiceSheet(
+        title: S.t('chooseCurrency'),
+        options: AppSettings.currencies,
+        current: AppSettings.instance.currency,
+      ),
+    );
+    if (selected == null) return;
+    await AppSettings.instance.setCurrency(selected);
+    if (mounted) setState(() {});
   }
 
   Future<void> _logout() async {
@@ -81,7 +117,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         backgroundColor: AppColors.bg,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: Text('Profil', style: AppFonts.display(size: 20, weight: FontWeight.w600)),
+        title: Text(S.t('profile'), style: AppFonts.display(size: 20, weight: FontWeight.w600)),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 100),
@@ -107,16 +143,19 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _company.rccmNif.isEmpty ? 'Complétez votre profil entreprise' : _company.rccmNif,
+                  _company.rccmNif.isEmpty ? S.t('completeProfile') : _company.rccmNif,
                   style: AppFonts.mono(size: 11, color: accent),
                 ),
               ],
             ),
           ),
-          const SectionLabel('Entreprise'),
-          _settingsRow('Adresse', _company.address.isEmpty ? '—' : _company.address),
-          _settingsRow('Téléphone', _company.phone.isEmpty ? '—' : _company.phone),
-          _settingsRow('Devise', _company.currency),
+          SectionLabel(S.t('company')),
+          _settingsRow(S.t('address'), _company.address.isEmpty ? '—' : _company.address),
+          _settingsRow(S.t('phone'), _company.phone.isEmpty ? '—' : _company.phone),
+          InkWell(
+            onTap: _pickCurrency,
+            child: _settingsRow(S.t('currency'), AppSettings.instance.currencyLabel),
+          ),
           InkWell(
             onTap: () async {
               final saved = await Navigator.of(context).push<bool>(
@@ -124,32 +163,35 @@ class _ProfilScreenState extends State<ProfilScreen> {
               );
               if (saved == true) _load();
             },
-            child: _settingsRow('Personnaliser devis & factures', 'Logo, couleurs →'),
+            child: _settingsRow(S.t('customizeDocs'), S.t('logoColors')),
           ),
           InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CatalogueScreen())),
-            child: _settingsRow('Catalogue de services', '→'),
+            child: _settingsRow(S.t('catalog'), '→'),
           ),
-          const SectionLabel('Compte'),
+          SectionLabel(S.t('account')),
           InkWell(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const UserSupportScreen()),
             ),
-            child: _settingsRow('Aide & signalements', 'Déclarer un problème →'),
+            child: _settingsRow(S.t('helpReports'), S.t('declareProblem')),
           ),
           const InstallAppButton(outlined: false),
-          _settingsRow('Notifications', 'Activées'),
-          _settingsRow('Langue', 'Français'),
+          _settingsRow(S.t('notifications'), S.t('enabled')),
+          InkWell(
+            onTap: _pickLanguage,
+            child: _settingsRow(S.t('language'), AppSettings.instance.languageLabel),
+          ),
           if (_isStaff)
             InkWell(
               onTap: widget.onEnterAdmin,
-              child: _settingsRow('Espace administrateur', 'Ouvrir →'),
+              child: _settingsRow(S.t('adminSpace'), S.t('open')),
             ),
           InkWell(
             onTap: _logout,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-              child: Text('Déconnexion', style: AppFonts.body(size: 13.5, color: AppColors.terracotta)),
+              child: Text(S.t('logout'), style: AppFonts.body(size: 13.5, color: AppColors.terracotta)),
             ),
           ),
         ],
@@ -170,6 +212,38 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 style: AppFonts.mono(size: 11.5, color: AppColors.inkSoft)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ChoiceSheet extends StatelessWidget {
+  final String title;
+  final List<(String, String)> options;
+  final String current;
+  const _ChoiceSheet({required this.title, required this.options, required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(title, style: AppFonts.display(size: 18, weight: FontWeight.w600, color: AppColors.navy)),
+            ),
+            ...options.map((o) => ListTile(
+                  title: Text(o.$2, style: AppFonts.body(size: 14, weight: FontWeight.w600)),
+                  subtitle: Text(o.$1, style: AppFonts.mono(size: 11)),
+                  trailing: current == o.$1 ? const Icon(Icons.check, color: AppColors.green) : null,
+                  onTap: () => Navigator.pop(context, o.$1),
+                )),
+          ],
+        ),
       ),
     );
   }

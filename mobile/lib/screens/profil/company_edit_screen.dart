@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
@@ -100,7 +101,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
 
   Future<void> _save() async {
     if (_nameCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le nom de l’entreprise est requis.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.t('companyNameRequired'))));
       return;
     }
     setState(() => _saving = true);
@@ -120,7 +121,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
         logoName: _logoName,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Entreprise mise à jour.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.t('companyUpdated'))));
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -133,7 +134,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: const DpTopBar(title: 'Devis & factures'),
+      appBar: DpTopBar(title: S.t('docsTitle')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -180,40 +181,15 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
                 _swatches(_brandPresets, _brand, (c) => setState(() => _brand = c)),
                 const SectionLabel('Couleur d’accent'),
                 _swatches(_accentPresets, _accent, (c) => setState(() => _accent = c)),
-                const SectionLabel('Forme du document'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: DocShape.values
-                      .map((s) => ChoiceChip(
-                            label: Text(s.label),
-                            selected: _shape == s,
-                            selectedColor: _accent.withOpacity(0.35),
-                            onSelected: (_) => setState(() => _shape = s),
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.paper,
-                    borderRadius: BorderRadius.circular(_shape == DocShape.rounded ? 16 : 8),
-                    border: Border.all(color: _brand, width: _shape == DocShape.classic ? 2 : 1),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(width: _shape == DocShape.stripe ? 8 : 0, height: 40, color: _brand),
-                      if (_shape == DocShape.stripe) const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Aperçu ${ _nameCtrl.text.trim().isEmpty ? "DEVI PRO" : _nameCtrl.text.trim()}',
-                          style: AppFonts.body(size: 13, weight: FontWeight.w600, color: _shape == DocShape.modern ? Colors.white : _brand),
-                        ),
-                      ),
-                      Text('DEVIS', style: AppFonts.display(size: 12, weight: FontWeight.w700, color: _accent)),
-                    ],
-                  ),
+                SectionLabel(S.t('templates')),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.35,
+                  children: DocShape.values.map(_templateCard).toList(),
                 ),
               ],
             ),
@@ -223,10 +199,65 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
           onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('Enregistrer'),
+              : Text(S.t('save')),
         ),
       ),
     );
+  }
+
+  Widget _templateCard(DocShape s) {
+    final selected = _shape == s;
+    return GestureDetector(
+      onTap: () => setState(() => _shape = s),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AppColors.paper,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? _accent : AppColors.line, width: selected ? 2 : 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _miniPreview(s)),
+            const SizedBox(height: 6),
+            Text(
+              S.t('tpl_${s.name}'),
+              textAlign: TextAlign.center,
+              style: AppFonts.mono(size: 10, weight: FontWeight.w600, color: selected ? _accent : AppColors.navy),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniPreview(DocShape s) {
+    final name = _nameCtrl.text.trim().isEmpty ? 'DEVI PRO' : _nameCtrl.text.trim();
+    Widget bar({required Color color, double h = 6}) => Container(height: h, color: color);
+    switch (s) {
+      case DocShape.modern:
+        return Container(color: _brand, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8, color: Colors.white)));
+      case DocShape.stripe:
+        return Row(children: [Container(width: 6, color: _brand), const SizedBox(width: 6), Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8, color: AppColors.navy)))]);
+      case DocShape.elegant:
+        return Column(children: [bar(color: _accent, h: 3), const Spacer(), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)), const Spacer(), bar(color: _accent, h: 1)]);
+      case DocShape.minimal:
+        return Align(alignment: Alignment.centerLeft, child: Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)));
+      case DocShape.bold:
+        return Column(children: [Expanded(child: Container(color: _brand)), bar(color: _accent, h: 5)]);
+      case DocShape.frame:
+        return Container(decoration: BoxDecoration(border: Border.all(color: _brand, width: 1.5)), alignment: Alignment.center, child: Text('DEVIS', style: AppFonts.mono(size: 8, color: _brand)));
+      case DocShape.split:
+        return Row(children: [Expanded(child: Container(color: _brand)), Expanded(child: Container(color: _accent))]);
+      case DocShape.stamp:
+        return Row(children: [Expanded(child: Container(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _brand, width: 2))))), const SizedBox(width: 6), Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _accent, width: 2)))]);
+      case DocShape.rounded:
+        return Container(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _brand, width: 1.5))), alignment: Alignment.bottomLeft, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)));
+      case DocShape.classic:
+        return Container(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _brand, width: 2))), alignment: Alignment.bottomLeft, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)));
+    }
   }
 
   Widget _swatches(List<Color> colors, Color selected, ValueChanged<Color> onPick) {

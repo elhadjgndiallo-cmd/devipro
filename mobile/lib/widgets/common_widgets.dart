@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
+import '../services/app_settings.dart';
 import '../theme/app_theme.dart';
 
 /// Étiquette de section en petites capitales mono — équivalent de
@@ -284,12 +285,22 @@ class _DashedLinePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-String formatGnf(num value) {
-  final s = value.round().toString();
+String formatMoney(num value, {String? currency, bool withCode = true}) {
+  final code = (currency ?? AppSettings.instance.currency).toUpperCase();
+  final whole = code == 'GNF' || code == 'XOF';
+  final s = whole ? value.round().toString() : value.toStringAsFixed(2);
+  final parts = s.split('.');
   final buffer = StringBuffer();
-  for (int i = 0; i < s.length; i++) {
-    if (i != 0 && (s.length - i) % 3 == 0) buffer.write(' ');
-    buffer.write(s[i]);
+  final intPart = parts[0];
+  for (int i = 0; i < intPart.length; i++) {
+    if (i != 0 && (intPart.length - i) % 3 == 0) buffer.write(' ');
+    buffer.write(intPart[i]);
   }
-  return '${buffer.toString()} GNF';
+  var formatted = buffer.toString();
+  if (parts.length > 1) formatted = '$formatted.${parts[1]}';
+  if (!withCode) return formatted;
+  return '$formatted $code';
 }
+
+String formatGnf(num value, {String? currency, bool withCode = true}) =>
+    formatMoney(value, currency: currency, withCode: withCode);

@@ -27,6 +27,15 @@ class Company(models.Model):
         GNF = "GNF", "Franc guineen"
         USD = "USD", "Dollar americain"
         EUR = "EUR", "Euro"
+        XOF = "XOF", "Franc CFA"
+        GBP = "GBP", "Livre sterling"
+        MAD = "MAD", "Dirham marocain"
+        CAD = "CAD", "Dollar canadien"
+        CHF = "CHF", "Franc suisse"
+
+    class Language(models.TextChoices):
+        FR = "fr", "Francais"
+        EN = "en", "English"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(
@@ -39,6 +48,7 @@ class Company(models.Model):
     email = models.EmailField(blank=True)
     rccm_nif = models.CharField("RCCM / NIF", max_length=100, blank=True)
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.GNF)
+    language = models.CharField(max_length=8, choices=Language.choices, default=Language.FR)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     active_until = models.DateField(null=True, blank=True)
     brand_color = models.CharField(max_length=7, default="#1B2A4A")
@@ -51,6 +61,12 @@ class Company(models.Model):
             ("rounded", "Arrondi"),
             ("modern", "Bandeau"),
             ("stripe", "Bande laterale"),
+            ("elegant", "Elegant"),
+            ("minimal", "Minimal"),
+            ("bold", "Contraste"),
+            ("frame", "Cadre"),
+            ("split", "Duo"),
+            ("stamp", "Cachet"),
         ],
     )
     created_at = models.DateTimeField(auto_now_add=True)

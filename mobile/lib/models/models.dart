@@ -405,7 +405,7 @@ class CompanyAccount {
   }
 }
 
-enum DocShape { classic, rounded, modern, stripe }
+enum DocShape { classic, rounded, modern, stripe, elegant, minimal, bold, frame, split, stamp }
 
 extension DocShapeX on DocShape {
   String get apiValue => name;
@@ -419,6 +419,18 @@ extension DocShapeX on DocShape {
         return 'Bandeau';
       case DocShape.stripe:
         return 'Bande';
+      case DocShape.elegant:
+        return 'Élégant';
+      case DocShape.minimal:
+        return 'Minimal';
+      case DocShape.bold:
+        return 'Contraste';
+      case DocShape.frame:
+        return 'Cadre';
+      case DocShape.split:
+        return 'Duo';
+      case DocShape.stamp:
+        return 'Cachet';
     }
   }
 
@@ -439,6 +451,7 @@ class CompanyProfile {
   final String email;
   final String rccmNif;
   final String currency;
+  final String language;
   final String brandColor;
   final String accentColor;
   final DocShape docShape;
@@ -453,6 +466,7 @@ class CompanyProfile {
     this.email = '',
     this.rccmNif = '',
     this.currency = 'GNF',
+    this.language = 'fr',
     this.brandColor = '#1B2A4A',
     this.accentColor = '#C68A1F',
     this.docShape = DocShape.classic,
@@ -470,6 +484,7 @@ class CompanyProfile {
       email: json['email']?.toString() ?? '',
       rccmNif: json['rccm_nif']?.toString() ?? '',
       currency: json['currency']?.toString() ?? 'GNF',
+      language: json['language']?.toString() ?? 'fr',
       brandColor: json['brand_color']?.toString() ?? '#1B2A4A',
       accentColor: json['accent_color']?.toString() ?? '#C68A1F',
       docShape: DocShapeX.fromApi(json['doc_shape']?.toString()),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
@@ -72,7 +73,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
         backgroundColor: AppColors.bg,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: Text('Clients', style: AppFonts.display(size: 20, weight: FontWeight.w600)),
+        title: Text(S.t('clients'), style: AppFonts.display(size: 20, weight: FontWeight.w600)),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -83,9 +84,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(
-                  hintText: 'Rechercher un client...',
-                  prefixIcon: Icon(Icons.search, size: 20, color: AppColors.inkSoft),
+                decoration: InputDecoration(
+                  hintText: S.t('searchClient'),
+                  prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.inkSoft),
                 ),
               ),
             ),
@@ -100,11 +101,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 child: Text(_error!, style: AppFonts.body(size: 13, color: AppColors.terracotta)),
               )
             else ...[
-              SectionLabel('${clients.length} clients'),
+              SectionLabel(S.t('clientsCount').replaceAll('{n}', '${clients.length}')),
               if (clients.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text('Aucun client. Appuyez sur + pour en créer un.',
+                  child: Text(S.t('noClients'),
                       style: AppFonts.body(size: 13, color: AppColors.inkSoft)),
                 ),
               ...clients.map((c) => Container(

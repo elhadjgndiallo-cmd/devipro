@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../models/models.dart';
 import '../../services/api_service.dart';
+import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../devis/devis_detail_screen.dart';
@@ -80,7 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _ownerName.isEmpty ? 'Bonjour 👋' : 'Bonjour, $_ownerName 👋',
+                    _ownerName.isEmpty ? S.t('hello') : S.t('helloName').replaceAll('{name}', _ownerName),
                     style: AppFonts.body(size: 12.5, color: AppColors.inkSoft),
                   ),
                   Text(
@@ -96,22 +98,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: StatCard.dark(label: 'Devis ce mois', value: monthCount)),
+                  Expanded(child: StatCard.dark(label: S.t('quotesThisMonth'), value: monthCount)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: StatCard.gold(
-                      label: 'Revenus',
+                      label: S.t('revenue'),
                       value: revenue,
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatsScreen())),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: StatCard.outline(label: 'Impayés', value: unpaid)),
+                  Expanded(child: StatCard.outline(label: S.t('unpaid'), value: unpaid)),
                 ],
                 ),
               ),
             ),
-            const SectionLabel('Devis récents'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Material(
+                color: AppColors.paper,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const UserSupportScreen()),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.gold, width: 1.4),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.support_agent_rounded, color: AppColors.gold, size: 28),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(S.t('helpTitle'), style: AppFonts.body(size: 14, weight: FontWeight.w700, color: AppColors.navy)),
+                              const SizedBox(height: 2),
+                              Text(S.t('helpSubtitle'), style: AppFonts.body(size: 12, color: AppColors.inkSoft)),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: AppColors.gold),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SectionLabel(S.t('recentQuotes')),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -120,29 +159,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             else if (quotes.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text('Aucun devis. Créez-en un avec le bouton +.',
+                child: Text(S.t('noQuotes'),
                     style: AppFonts.body(size: 13, color: AppColors.inkSoft)),
               )
             else
               ...quotes.map((q) => _QuoteRow(quote: q, onChanged: _load)),
-            const SectionLabel('Aide'),
-            InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const UserSupportScreen()),
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('Déclarer un signalement', style: AppFonts.body(size: 13.5, weight: FontWeight.w600)),
-                    ),
-                    Text('→', style: AppFonts.mono(size: 12, color: AppColors.inkSoft)),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -153,7 +174,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (raw == null) return '—';
     final n = num.tryParse('$raw');
     if (n == null) return '—';
-    return formatGnf(n).replaceAll(' GNF', '');
+    return formatMoney(n, currency: AppSettings.instance.currency, withCode: false);
   }
 }
 
@@ -191,7 +212,7 @@ class _QuoteRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(formatGnf(quote.total).replaceAll(' GNF', ''),
+                Text(formatMoney(quote.total, withCode: false),
                     style: AppFonts.mono(size: 13, weight: FontWeight.w600, color: AppColors.ink)),
                 const SizedBox(height: 4),
                 StatusBadge.quote(quote.status),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
+import '../../services/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/install_app_button.dart';
@@ -38,11 +40,25 @@ class SplashScreen extends StatelessWidget {
                         side: const BorderSide(color: AppColors.goldLight, width: 1.2),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: Text('Entrer →',
+                      child: Text(S.t('enter'),
                           style: AppFonts.mono(size: 12, color: AppColors.paper).copyWith(letterSpacing: 1)),
                     ),
                     const SizedBox(height: 12),
                     const InstallAppButton(onDark: true),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => AppSettings.instance.setLanguage('fr'),
+                          child: Text('FR', style: AppFonts.mono(size: 12, weight: FontWeight.w700, color: AppSettings.instance.language == 'fr' ? AppColors.goldLight : AppColors.paper.withOpacity(0.5))),
+                        ),
+                        TextButton(
+                          onPressed: () => AppSettings.instance.setLanguage('en'),
+                          child: Text('EN', style: AppFonts.mono(size: 12, weight: FontWeight.w700, color: AppSettings.instance.language == 'en' ? AppColors.goldLight : AppColors.paper.withOpacity(0.5))),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

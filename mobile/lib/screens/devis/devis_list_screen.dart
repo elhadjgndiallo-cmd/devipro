@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
@@ -64,7 +65,7 @@ class _DevisListScreenState extends State<DevisListScreen> {
         backgroundColor: AppColors.bg,
         elevation: 0,
         automaticallyImplyLeading: false,
-        title: Text('Devis', style: AppFonts.display(size: 20, weight: FontWeight.w600)),
+        title: Text(S.t('quotes'), style: AppFonts.display(size: 20, weight: FontWeight.w600)),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -75,9 +76,9 @@ class _DevisListScreenState extends State<DevisListScreen> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               child: TextField(
                 onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(
-                  hintText: 'Rechercher un devis...',
-                  prefixIcon: Icon(Icons.search, size: 20, color: AppColors.inkSoft),
+                decoration: InputDecoration(
+                  hintText: S.t('searchQuote'),
+                  prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.inkSoft),
                 ),
               ),
             ),
@@ -126,7 +127,7 @@ class _DevisListScreenState extends State<DevisListScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(formatGnf(q.total).replaceAll(' GNF', ''),
+                              Text(formatMoney(q.total, withCode: false),
                                   style: AppFonts.mono(size: 13, weight: FontWeight.w600)),
                               const SizedBox(height: 4),
                               StatusBadge.quote(q.status),

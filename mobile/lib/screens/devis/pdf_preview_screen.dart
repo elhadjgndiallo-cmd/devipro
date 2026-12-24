@@ -49,6 +49,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
           email: company.email,
           rccmNif: company.rccmNif,
           currency: company.currency,
+          language: company.language,
           brandColor: company.brandColor,
           accentColor: company.accentColor,
           docShape: company.docShape,
@@ -173,13 +174,16 @@ class _DocumentBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (shape == DocShape.modern) header else Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 0), child: header),
+        if (shape == DocShape.modern || shape == DocShape.bold || shape == DocShape.split)
+          header
+        else
+          Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 0), child: header),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Facturé à', style: AppFonts.mono(size: 9.5)),
+              Text(company.language == 'en' ? 'Billed to' : 'Facturé à', style: AppFonts.mono(size: 9.5)),
               const SizedBox(height: 4),
               Text(quote.client.name, style: AppFonts.body(size: 13, weight: FontWeight.w600)),
               if (quote.client.phone.trim().isNotEmpty) ...[
@@ -200,10 +204,10 @@ class _DocumentBody extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (quote.taxRate > 0)
-                      Text('TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatGnf(quote.taxAmount)}',
+                      Text('TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatMoney(quote.taxAmount, currency: company.currency)}',
                           style: AppFonts.mono(size: 10.5)),
                     const SizedBox(height: 4),
-                    Text('Total : ${formatGnf(quote.total)}',
+                    Text('Total : ${formatMoney(quote.total, currency: company.currency)}',
                         style: AppFonts.display(size: 16, weight: FontWeight.w700, color: brand)),
                   ],
                 ),
@@ -236,7 +240,7 @@ class _DocumentBody extends StatelessWidget {
   }
 
   Widget _header() {
-    final onBrand = company.docShape == DocShape.modern;
+    final onBrand = company.docShape == DocShape.modern || company.docShape == DocShape.bold;
     final nameColor = onBrand ? Colors.white : brand;
     final muted = onBrand ? Colors.white70 : AppColors.inkSoft;
     final identity = Row(
@@ -302,6 +306,78 @@ class _DocumentBody extends StatelessWidget {
             Expanded(child: identity),
           ],
         );
+      case DocShape.elegant:
+        return Column(children: [
+          Container(height: 4, color: accent),
+          const SizedBox(height: 10),
+          identity,
+          const SizedBox(height: 10),
+          Container(height: 1, color: accent),
+        ]);
+      case DocShape.minimal:
+        return Padding(padding: const EdgeInsets.only(bottom: 8), child: identity);
+      case DocShape.bold:
+        return Column(children: [
+          Container(width: double.infinity, color: brand, padding: const EdgeInsets.all(16), child: identity),
+          Container(height: 6, color: accent),
+        ]);
+      case DocShape.frame:
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(border: Border.all(color: brand, width: 1.6)),
+          child: identity,
+        );
+      case DocShape.split:
+        return Row(children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              color: brand,
+              child: Text(
+                company.companyName.isEmpty ? 'DEVI PRO' : company.companyName,
+                style: AppFonts.display(size: 15, weight: FontWeight.w700, color: Colors.white),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              color: accent,
+              alignment: Alignment.centerRight,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(isInvoice ? 'FACTURE' : 'DEVIS',
+                      style: AppFonts.display(size: 15, weight: FontWeight.w700, color: Colors.white)),
+                  Text(isInvoice ? (invoiceNumber ?? quote.number) : quote.number,
+                      style: AppFonts.mono(size: 9.5, color: Colors.white70)),
+                ],
+              ),
+            ),
+          ),
+        ]);
+      case DocShape.stamp:
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: brand, width: 2))),
+                child: identity,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: accent, width: 2)),
+              child: Text(isInvoice ? 'F' : 'D',
+                  style: AppFonts.display(size: 16, weight: FontWeight.w700, color: accent)),
+            ),
+          ],
+        );
       case DocShape.rounded:
       case DocShape.classic:
         return Container(
@@ -346,7 +422,7 @@ class _DocumentBody extends StatelessWidget {
       return line.quantity.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
     }
 
-    String money(num v) => formatGnf(v).replaceAll(' GNF', '');
+    String money(num v) => formatMoney(v, currency: company.currency, withCode: false);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(

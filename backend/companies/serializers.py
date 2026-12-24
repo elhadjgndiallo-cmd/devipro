@@ -17,7 +17,7 @@ class CompanySerializer(serializers.ModelSerializer):
         model = Company
         fields = [
             "id", "company_name", "logo", "logo_url", "address", "phone", "email",
-            "rccm_nif", "currency", "status", "created_at",
+            "rccm_nif", "currency", "language", "status", "created_at",
             "quotes_count", "total_revenue", "owner_email", "owner_name",
             "brand_color", "accent_color", "doc_shape", "active_until",
         ]

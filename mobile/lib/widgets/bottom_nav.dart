@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
 
 class _NavItem {
@@ -8,11 +9,11 @@ class _NavItem {
   const _NavItem(this.icon, this.label);
 }
 
-const _userItems = [
-  _NavItem(Icons.home_rounded, 'ACCUEIL'),
-  _NavItem(Icons.description_rounded, 'DEVIS'),
-  _NavItem(Icons.people_alt_rounded, 'CLIENTS'),
-  _NavItem(Icons.person_rounded, 'PROFIL'),
+List<_NavItem> get _userItems => [
+  _NavItem(Icons.home_rounded, S.t('navHome')),
+  _NavItem(Icons.description_rounded, S.t('navQuotes')),
+  _NavItem(Icons.people_alt_rounded, S.t('navClients')),
+  _NavItem(Icons.person_rounded, S.t('navProfile')),
 ];
 
 const _adminItems = [

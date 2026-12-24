@@ -24,6 +24,7 @@ class ApiService {
   bool isStaff = false;
   String companyStatus = '';
   String? activeUntil;
+  Map<String, dynamic>? lastMe;
 
   bool get canUseApp => isStaff || companyStatus == 'active';
   bool get isCompanyPending => companyStatus == 'pending';
@@ -125,7 +126,12 @@ class ApiService {
     isStaff = false;
     companyStatus = '';
     activeUntil = null;
+    lastMe = null;
+    final lang = await _storage.read(key: 'app_language');
+    final cur = await _storage.read(key: 'app_currency');
     await _storage.deleteAll();
+    if (lang != null) await _storage.write(key: 'app_language', value: lang);
+    if (cur != null) await _storage.write(key: 'app_currency', value: cur);
   }
 
   Future<bool> get isLoggedIn async => (await _storage.read(key: 'access_token')) != null;
@@ -144,6 +150,7 @@ class ApiService {
   }
 
   void _applyAccess(Map<String, dynamic> data) {
+    lastMe = data;
     isStaff = data['is_staff'] == true;
     final status = data['company_status']?.toString().trim() ?? '';
     if (status.isNotEmpty) companyStatus = status;

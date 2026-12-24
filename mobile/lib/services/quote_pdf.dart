@@ -64,7 +64,8 @@ class QuotePdf {
             children: [
               _header(shape, brand, accent, company, logo, title, number),
               pw.SizedBox(height: 18),
-              pw.Text('Facturé à', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              pw.Text(company.language == 'en' ? 'Billed to' : 'Facturé à',
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
               pw.SizedBox(height: 3),
               pw.Text(quote.client.name, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
               if (quote.client.phone.trim().isNotEmpty) ...[
@@ -77,7 +78,7 @@ class QuotePdf {
               ],
               pw.SizedBox(height: 16),
               _tableHeader(brand),
-              ...quote.items.map((line) => _tableRow(line)),
+              ...quote.items.map((line) => _tableRow(line, company.currency)),
               pw.SizedBox(height: 12),
               pw.Align(
                 alignment: pw.Alignment.centerRight,
@@ -86,12 +87,12 @@ class QuotePdf {
                   children: [
                     if (quote.taxRate > 0)
                       pw.Text(
-                        'TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatGnf(quote.taxAmount)}',
+                        'TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatMoney(quote.taxAmount, currency: company.currency)}',
                         style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
                       ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      'Total : ${formatGnf(quote.total)}',
+                      'Total : ${formatMoney(quote.total, currency: company.currency)}',
                       style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: brand),
                     ),
                   ],
@@ -139,7 +140,7 @@ class QuotePdf {
     String title,
     String number,
   ) {
-    final onBrand = shape == DocShape.modern;
+    final onBrand = shape == DocShape.modern || shape == DocShape.bold;
     final nameColor = onBrand ? PdfColors.white : brand;
     final muted = onBrand ? PdfColors.white : PdfColors.grey700;
     final identity = pw.Row(
@@ -200,6 +201,78 @@ class QuotePdf {
           ),
           child: identity,
         );
+      case DocShape.elegant:
+        return pw.Column(children: [
+          pw.Container(height: 4, color: accent),
+          pw.SizedBox(height: 10),
+          identity,
+          pw.SizedBox(height: 10),
+          pw.Container(height: 1, color: accent),
+        ]);
+      case DocShape.minimal:
+        return pw.Padding(padding: const pw.EdgeInsets.only(bottom: 8), child: identity);
+      case DocShape.bold:
+        return pw.Column(children: [
+          pw.Container(width: double.infinity, padding: const pw.EdgeInsets.all(14), color: brand, child: identity),
+          pw.Container(height: 6, color: accent),
+        ]);
+      case DocShape.frame:
+        return pw.Container(
+          padding: const pw.EdgeInsets.all(12),
+          decoration: pw.BoxDecoration(border: pw.Border.all(color: brand, width: 1.6)),
+          child: identity,
+        );
+      case DocShape.split:
+        return pw.Row(children: [
+          pw.Expanded(
+            child: pw.Container(
+              padding: const pw.EdgeInsets.all(12),
+              color: brand,
+              child: pw.Text(
+                company.companyName.isEmpty ? 'DEVI PRO' : company.companyName,
+                style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+              ),
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Container(
+              padding: const pw.EdgeInsets.all(12),
+              color: accent,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                  pw.Text(number, style: const pw.TextStyle(fontSize: 9, color: PdfColors.white)),
+                ],
+              ),
+            ),
+          ),
+        ]);
+      case DocShape.stamp:
+        return pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Container(
+                padding: const pw.EdgeInsets.only(bottom: 12),
+                decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: brand, width: 2))),
+                child: identity,
+              ),
+            ),
+            pw.SizedBox(width: 10),
+            pw.Container(
+              width: 52,
+              height: 52,
+              alignment: pw.Alignment.center,
+              decoration: pw.BoxDecoration(
+                shape: pw.BoxShape.circle,
+                border: pw.Border.all(color: accent, width: 2),
+              ),
+              child: pw.Text(title.substring(0, 1),
+                  style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: accent)),
+            ),
+          ],
+        );
       case DocShape.classic:
         return pw.Container(
           padding: const pw.EdgeInsets.only(bottom: 12),
@@ -226,13 +299,13 @@ class QuotePdf {
     );
   }
 
-  static pw.Widget _tableRow(QuoteLine line) {
+  static pw.Widget _tableRow(QuoteLine line, String currency) {
     String qty() {
       if (line.quantity == line.quantity.roundToDouble()) return line.quantity.toStringAsFixed(0);
       return line.quantity.toStringAsFixed(2);
     }
 
-    String money(num v) => formatGnf(v).replaceAll(' GNF', '');
+    String money(num v) => formatMoney(v, currency: currency, withCode: false);
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 6),
       child: pw.Row(

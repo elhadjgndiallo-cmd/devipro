@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../services/api_service.dart';
+import '../../services/app_settings.dart';
 import 'access_blocked_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/brand_logo.dart';
@@ -42,6 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailCtrl.text.trim(),
         password: _passwordCtrl.text,
       );
+      AppSettings.instance.applyFromMap(ApiService.instance.lastMe);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => homeAfterAuth()),
@@ -81,11 +84,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 24),
                   const Center(child: BrandLogo(size: 84, radius: 20)),
                   const SizedBox(height: 18),
-                  Text('Bon retour',
+                  Text(S.t('welcomeBack'),
                       textAlign: TextAlign.center,
                       style: AppFonts.display(size: 26, weight: FontWeight.w700, color: AppColors.navy)),
                   const SizedBox(height: 6),
-                  Text('Connectez-vous pour gérer vos devis',
+                  Text(S.t('loginSubtitle'),
                       textAlign: TextAlign.center, style: AppFonts.body(size: 13, color: AppColors.inkSoft)),
                   const SizedBox(height: 34),
                   if (_error != null) ...[
@@ -100,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 14),
                   ],
-                  Text('EMAIL', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+                  Text(S.t('email'), style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _emailCtrl,
@@ -108,14 +111,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     autocorrect: false,
                     decoration: const InputDecoration(hintText: 'vous@exemple.com'),
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Champ requis';
+                      if (v == null || v.trim().isEmpty) return S.t('required');
                       final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim());
-                      if (!ok) return 'Email invalide';
+                      if (!ok) return S.t('invalidEmail');
                       return null;
                     },
                   ),
                   const SizedBox(height: 16),
-                  Text('MOT DE PASSE',
+                  Text(S.t('password'),
                       style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
                   const SizedBox(height: 6),
                   TextFormField(
@@ -129,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: () => setState(() => _obscure = !_obscure),
                       ),
                     ),
-                    validator: (v) => (v == null || v.isEmpty) ? 'Champ requis' : null,
+                    validator: (v) => (v == null || v.isEmpty) ? S.t('required') : null,
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   Align(
@@ -137,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: TextButton(
                       onPressed: () => Navigator.of(context)
                           .push(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())),
-                      child: Text('Mot de passe oublié ?',
+                      child: Text(S.t('forgotPassword'),
                           style: AppFonts.body(size: 11.5, weight: FontWeight.w600, color: AppColors.gold)),
                     ),
                   ),
@@ -149,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 18, width: 18,
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                           )
-                        : const Text('Se connecter'),
+                        : Text(S.t('signIn')),
                   ),
                   const SizedBox(height: 12),
                   const InstallAppButton(),
@@ -159,9 +162,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       text: TextSpan(
                         style: AppFonts.body(size: 12.5, color: AppColors.inkSoft),
                         children: [
-                          const TextSpan(text: "Pas de compte ? "),
+                          TextSpan(text: S.t('noAccount')),
                           TextSpan(
-                            text: 'Créer un compte',
+                            text: S.t('createAccount'),
                             style: AppFonts.body(size: 12.5, weight: FontWeight.w600, color: AppColors.gold),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () => Navigator.of(context)
@@ -171,7 +174,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () => AppSettings.instance.setLanguage('fr'),
+                        child: Text('FR', style: AppFonts.mono(size: 12, weight: FontWeight.w700, color: AppSettings.instance.language == 'fr' ? AppColors.navy : AppColors.inkSoft)),
+                      ),
+                      TextButton(
+                        onPressed: () => AppSettings.instance.setLanguage('en'),
+                        child: Text('EN', style: AppFonts.mono(size: 12, weight: FontWeight.w700, color: AppSettings.instance.language == 'en' ? AppColors.navy : AppColors.inkSoft)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                 ],
               ),
             ),

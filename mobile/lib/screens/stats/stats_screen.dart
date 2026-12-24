@@ -85,7 +85,7 @@ class _StatsScreenState extends State<StatsScreen> {
   String _money(dynamic raw) {
     final n = num.tryParse('$raw');
     if (n == null) return '—';
-    return formatGnf(n).replaceAll(' GNF', '');
+    return formatMoney(n, withCode: false);
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
+import '../../services/app_settings.dart';
 import 'access_blocked_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -48,6 +49,7 @@ class _SignupScreenState extends State<SignupScreen> {
         password: _passwordCtrl.text,
         companyName: _companyCtrl.text.trim(),
       );
+      AppSettings.instance.applyFromMap(ApiService.instance.lastMe);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => homeAfterAuth()),

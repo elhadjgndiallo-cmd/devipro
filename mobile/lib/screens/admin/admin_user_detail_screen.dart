@@ -109,7 +109,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
               children: [
                 Expanded(child: _kpi('Devis créés', '${c.quotesCount}')),
                 const SizedBox(width: 10),
-                Expanded(child: _kpi('Revenu généré', formatGnf(c.revenue).replaceAll(' GNF', ''))),
+                Expanded(child: _kpi('Revenu généré', formatMoney(c.revenue, withCode: false))),
               ],
             ),
           ),

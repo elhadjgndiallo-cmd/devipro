@@ -11,14 +11,19 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     company_status = serializers.SerializerMethodField()
     active_until = serializers.SerializerMethodField()
+    language = serializers.SerializerMethodField()
+    currency = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id", "email", "username", "phone", "is_staff", "date_joined",
-            "company_status", "active_until",
+            "company_status", "active_until", "language", "currency",
         ]
-        read_only_fields = ["id", "is_staff", "date_joined", "company_status", "active_until"]
+        read_only_fields = [
+            "id", "is_staff", "date_joined", "company_status", "active_until",
+            "language", "currency",
+        ]
 
     def _company(self, obj):
         from companies.models import company_of
@@ -37,6 +42,14 @@ class UserSerializer(serializers.ModelSerializer):
         if company is None or not company.active_until:
             return None
         return company.active_until.isoformat()
+
+    def get_language(self, obj):
+        company = self._company(obj)
+        return company.language if company is not None else "fr"
+
+    def get_currency(self, obj):
+        company = self._company(obj)
+        return company.currency if company is not None else "GNF"
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -103,7 +116,11 @@ class DeviProTokenObtainPairSerializer(TokenObtainPairSerializer):
             data["active_until"] = (
                 company.active_until.isoformat() if company.active_until else None
             )
+            data["language"] = company.language
+            data["currency"] = company.currency
         else:
             data["company_status"] = None
             data["active_until"] = None
+            data["language"] = "fr"
+            data["currency"] = "GNF"
         return data

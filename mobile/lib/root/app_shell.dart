@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/admin/admin_dashboard_screen.dart';
 import '../services/api_service.dart';
+import '../services/app_settings.dart';
 import '../screens/admin/admin_stats_screen.dart';
 import '../screens/admin/admin_support_screen.dart';
 import '../screens/admin/admin_users_screen.dart';
@@ -36,6 +37,9 @@ class _AppShellState extends State<AppShell> {
   // ---------------- Mode utilisateur ----------------
 
   Widget _buildUser() {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
     final screens = [
       DashboardScreen(key: ValueKey('dash-$_dataTick'), onNavigateToTab: _goTo),
       DevisListScreen(key: ValueKey('quotes-$_dataTick')),
@@ -62,6 +66,8 @@ class _AppShellState extends State<AppShell> {
             )
           : null,
       bottomNavigationBar: DpBottomNav(currentIndex: _index, onTap: _goTo),
+    );
+      },
     );
   }
 
