@@ -15,12 +15,9 @@
   <meta name="apple-mobile-web-app-title" content="DEVI PRO">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png"/>
+
   <title>DEVI PRO</title>
   <link rel="manifest" href="manifest.json">
-
-  <link rel="preload" href="main.dart.js" as="script">
-  <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" type="application/wasm" crossorigin>
-
   <style>
     html, body {
       margin: 0;
@@ -35,7 +32,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 16px;
       background: #1B2A4A;
       z-index: 9999;
       color: #F0C862;
@@ -102,26 +99,15 @@
     <p>Chargement</p>
   </div>
   <script>
-    {{flutter_js}}
-    {{flutter_build_config}}
-    _flutter.loader.load({
-      config: {
-        useLocalCanvasKit: true
-      },
-      onEntrypointLoaded: async function (engineInitializer) {
-        const appRunner = await engineInitializer.initializeEngine({
-          useLocalCanvasKit: true
-        });
-        await appRunner.runApp();
-        var boot = document.getElementById('boot');
-        if (boot) boot.remove();
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.register(
-            'flutter_service_worker.js?v={{flutter_service_worker_version}}'
-          ).catch(function () {});
-        }
-      }
-    });
+    function hideBoot() {
+      var boot = document.getElementById('boot');
+      if (boot) boot.remove();
+    }
+    window.addEventListener('flutter-first-frame', hideBoot);
+    setTimeout(function () {
+      if (document.querySelector('flutter-view')) hideBoot();
+    }, 8000);
   </script>
+  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
