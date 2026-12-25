@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/rich_markup.dart';
+import 'doc_labels.dart';
 
 class QuotePdf {
   QuotePdf._();
@@ -52,209 +53,418 @@ class QuotePdf {
 
     final title = quote.heading(isInvoice: isInvoice);
     final number = isInvoice ? (invoiceNumber ?? quote.number) : quote.number;
-    var doc = pw.Document();
+    final labels = DocLabels(company.language == 'en');
+    final isPaid = paid || quote.status == QuoteStatus.paye;
     final shape = company.docShape;
-
-    if (quote.isOffer && !isInvoice) {
-      try {
-        doc.addPage(
-          pw.MultiPage(
-            pageFormat: PdfPageFormat.a4,
-            margin: const pw.EdgeInsets.fromLTRB(36, 28, 36, 36),
-            header: (ctx) => pw.Column(
-              mainAxisSize: pw.MainAxisSize.min,
-              children: [
-                _header(shape, brand, accent, company, logo, title, number),
-                pw.SizedBox(height: 8),
-              ],
-            ),
-            footer: (ctx) => pw.Text(
-              [
-                if (company.address.isNotEmpty) company.address,
-                if (company.phone.isNotEmpty) company.phone,
-                if (company.email.isNotEmpty) company.email,
-                if (company.rccmNif.isNotEmpty) company.rccmNif,
-              ].join('  |  '),
-              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
-            ),
-            build: (ctx) => _offerPages(quote, company, brand, accent),
-          ),
-        );
-        return doc.save();
-      } catch (_) {
-        doc = pw.Document();
-      }
-    }
+    final alt = _tint(brand, 0.10);
+    final soft = _tint(accent, 0.22);
+    final doc = pw.Document();
 
     doc.addPage(
-      pw.Page(
+      pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
-        build: (ctx) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              _header(shape, brand, accent, company, logo, title, number),
-              pw.SizedBox(height: 18),
-              pw.Text(quote.clientLabel(isInvoice: isInvoice, english: company.language == 'en'),
-                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-              pw.SizedBox(height: 3),
-              pw.Text(quote.client.name, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
-              if (quote.client.phone.trim().isNotEmpty) ...[
-                pw.SizedBox(height: 2),
-                pw.Text(quote.client.phone, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800)),
-              ],
-              if (quote.client.address.trim().isNotEmpty) ...[
-                pw.SizedBox(height: 2),
-                pw.Text(quote.client.address, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800)),
-              ],
-              pw.SizedBox(height: 16),
-              _tableHeader(brand),
-              ...quote.items.map((line) => _tableRow(line, company.currency)),
-              pw.SizedBox(height: 12),
-              pw.Align(
-                alignment: pw.Alignment.centerRight,
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    if (quote.taxRate > 0)
-                      pw.Text(
-                        'TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatMoney(quote.taxAmount, currency: company.currency)}',
-                        style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
-                      ),
-                    pw.SizedBox(height: 4),
-                    pw.Text(
-                      'Total : ${formatMoney(quote.total, currency: company.currency)}',
-                      style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: brand),
-                    ),
-                  ],
-                ),
-              ),
-              if (paid || quote.status == QuoteStatus.paye) ...[
-                pw.SizedBox(height: 16),
-                pw.Center(
-                  child: pw.Text('PAYÉ',
-                      style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColor.fromInt(0xFF3F7D58))),
-                ),
-              ],
-              pw.Spacer(),
-              pw.Divider(color: PdfColors.grey400),
-              pw.SizedBox(height: 6),
-              if (isInvoice)
-                pw.Text(
-                  paid
-                      ? 'Merci de votre confiance. Facture réglée.'
-                      : 'Merci de votre confiance. Facture à régler à réception.',
-                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
-                )
-              else
-                pw.Center(
-                  child: pw.Text(
-                    'Merci de votre Confirmation',
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-                  ),
-                ),
-            ],
-          );
-        },
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => pw.Column(
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            _chrome(shape, brand, accent, company, logo, title, number, ctx.pageNumber == 1),
+            if (ctx.pageNumber > 1) pw.SizedBox(height: 8),
+          ],
+        ),
+        footer: (ctx) => _footer(shape, brand, accent, company, quote, labels, isInvoice, isPaid, ctx.pageNumber, ctx.pagesCount),
+        build: (ctx) => _body(
+          quote: quote,
+          company: company,
+          brand: brand,
+          accent: accent,
+          alt: alt,
+          soft: soft,
+          labels: labels,
+          title: title,
+          number: number,
+          isInvoice: isInvoice,
+          isPaid: isPaid,
+          shape: shape,
+        ),
       ),
     );
     return doc.save();
   }
 
-  static List<pw.Widget> _offerPages(Quote quote, CompanyProfile company, PdfColor brand, PdfColor accent) {
-    final widgets = <pw.Widget>[
-      pw.Text(quote.clientLabel(english: company.language == 'en'), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-      pw.SizedBox(height: 2),
-      pw.Text(quote.client.name, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
-      pw.SizedBox(height: 12),
-      if (quote.offerTitle.trim().isNotEmpty)
-        pw.Center(
-          child: pw.Padding(
-            padding: const pw.EdgeInsets.only(bottom: 14),
-            child: pw.Text(
-              quote.offerTitle.trim(),
-              textAlign: pw.TextAlign.center,
-              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: brand),
+  static List<pw.Widget> _body({
+    required Quote quote,
+    required CompanyProfile company,
+    required PdfColor brand,
+    required PdfColor accent,
+    required PdfColor alt,
+    required PdfColor soft,
+    required DocLabels labels,
+    required String title,
+    required String number,
+    required bool isInvoice,
+    required bool isPaid,
+    required DocShape shape,
+  }) {
+    final pad = shape == DocShape.stripe ? 28.0 : 36.0;
+    return [
+      pw.Padding(
+        padding: pw.EdgeInsets.fromLTRB(pad, 14, pad, 0),
+        child: pw.Column(
+          mainAxisSize: pw.MainAxisSize.min,
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            if (shape != DocShape.stripe && shape != DocShape.split) _titleBlock(shape, brand, title, number, labels, quote),
+            if (isPaid) ...[
+              pw.SizedBox(height: 8),
+              pw.Align(
+                alignment: pw.Alignment.centerLeft,
+                child: pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColor.fromInt(0xFF3F7D58),
+                    borderRadius: pw.BorderRadius.circular(5),
+                  ),
+                  child: pw.Text('✓  ${labels.paid}',
+                      style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                ),
+              ),
+            ],
+            pw.SizedBox(height: 14),
+            _parties(quote, company, brand, soft, labels, title, number),
+            if (quote.isOffer && !isInvoice) ..._offerBlocks(quote, company, brand, accent, alt, labels) else ...[
+              pw.SizedBox(height: 16),
+              _itemsTable(quote, company, brand, alt, labels),
+              pw.SizedBox(height: 10),
+              _totals(quote, company, brand, alt, labels),
+            ],
+            pw.SizedBox(height: 20),
+            pw.Text(
+              isInvoice ? (isPaid ? labels.thanks : labels.dueNote) : labels.confirm,
+              style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey700),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  static pw.Widget _titleBlock(DocShape shape, PdfColor brand, String title, String number, DocLabels labels, Quote quote) {
+    if (shape == DocShape.classic || shape == DocShape.bold) {
+      return pw.SizedBox();
+    }
+    final muted = shape == DocShape.minimal;
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(
+          child: pw.Text(
+            title,
+            style: pw.TextStyle(
+              fontSize: muted ? 16 : 22,
+              fontWeight: pw.FontWeight.bold,
+              color: muted ? PdfColors.grey600 : brand,
+              letterSpacing: muted ? 2 : 0.6,
             ),
           ),
         ),
-    ];
-    for (final section in quote.sections) {
-      if (section.heading.trim().isNotEmpty) {
-        widgets.add(pw.Text(
-          section.heading.trim(),
-          style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline),
-        ));
-        widgets.add(pw.SizedBox(height: 4));
-      }
-      widgets.addAll(RichMarkup.toPdf(section.body));
-      widgets.add(pw.SizedBox(height: 10));
-    }
-    if (quote.items.isNotEmpty) {
-      widgets.add(pw.Text(
-        'Formule de partenariat proposée',
-        style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline),
-      ));
-      widgets.add(pw.SizedBox(height: 6));
-      widgets.add(
-        pw.Table(
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.6),
-          columnWidths: {
-            0: const pw.FlexColumnWidth(2.2),
-            1: const pw.FlexColumnWidth(4.2),
-            2: const pw.FlexColumnWidth(2.2),
-          },
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
-            pw.TableRow(
-              decoration: pw.BoxDecoration(color: accent),
+            pw.Text('# $number', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: brand)),
+            pw.SizedBox(height: 2),
+            pw.Text('${labels.issued} ${formatDocDate(quote.date)}',
+                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _parties(
+    Quote quote,
+    CompanyProfile company,
+    PdfColor brand,
+    PdfColor soft,
+    DocLabels labels,
+    String title,
+    String number,
+  ) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(child: _partyCol(labels.billFrom, _companyLines(company))),
+        pw.SizedBox(width: 12),
+        pw.Expanded(child: _partyCol(labels.billTo, _clientLines(quote))),
+        pw.SizedBox(width: 12),
+        pw.Expanded(
+          child: pw.Container(
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(color: soft, borderRadius: pw.BorderRadius.circular(8)),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                _cell('Type de licence', header: true),
-                _cell('Description', header: true),
-                _cell('Prix', header: true, align: pw.TextAlign.right),
+                pw.Text('$title #$number', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: brand)),
+                pw.SizedBox(height: 4),
+                pw.Text(labels.due, style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+                pw.Text('${labels.issued} ${formatDocDate(quote.date)}',
+                    style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
               ],
             ),
-            for (final line in quote.items)
-              pw.TableRow(children: [
-                _cell(line.label.isEmpty ? RichMarkup.plain(line.description) : line.label, bold: true),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _partyCol(String label, List<String> lines) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(label, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 4),
+        for (final line in lines)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 1.5),
+            child: pw.Text(line, style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey800)),
+          ),
+      ],
+    );
+  }
+
+  static List<String> _companyLines(CompanyProfile company) {
+    return [
+      company.companyName.isEmpty ? 'DEVI PRO' : company.companyName,
+      if (company.ownerName.isNotEmpty) company.ownerName,
+      if (company.phone.isNotEmpty) company.phone,
+      if (company.email.isNotEmpty) company.email,
+      if (company.address.isNotEmpty) company.address,
+    ];
+  }
+
+  static List<String> _clientLines(Quote quote) {
+    return [
+      quote.client.name,
+      if (quote.client.phone.trim().isNotEmpty) quote.client.phone,
+      if (quote.client.email.trim().isNotEmpty) quote.client.email,
+      if (quote.client.address.trim().isNotEmpty) quote.client.address,
+    ];
+  }
+
+  static List<pw.Widget> _offerBlocks(
+    Quote quote,
+    CompanyProfile company,
+    PdfColor brand,
+    PdfColor accent,
+    PdfColor alt,
+    DocLabels labels,
+  ) {
+    final out = <pw.Widget>[pw.SizedBox(height: 16)];
+    if (quote.offerTitle.trim().isNotEmpty) {
+      out.add(pw.Center(
+        child: pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 12),
+          child: pw.Text(
+            quote.offerTitle.trim(),
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: brand),
+          ),
+        ),
+      ));
+    }
+    for (final section in quote.sections) {
+      if (section.heading.trim().isNotEmpty) {
+        out.add(pw.Text(
+          section.heading.trim(),
+          style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: brand),
+        ));
+        out.add(pw.SizedBox(height: 4));
+      }
+      out.addAll(RichMarkup.toPdf(section.body));
+      out.add(pw.SizedBox(height: 10));
+    }
+    if (quote.items.isNotEmpty) {
+      out.add(pw.Text(labels.partnership, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: brand)));
+      out.add(pw.SizedBox(height: 6));
+      out.add(_partnershipTable(quote, company, brand, alt, labels));
+    }
+    return out;
+  }
+
+  static pw.Widget _itemsTable(Quote quote, CompanyProfile company, PdfColor brand, PdfColor alt, DocLabels labels) {
+    final taxPct = quote.taxRate <= 0 ? '0%' : '${quote.taxRate.toStringAsFixed(0)}%';
+    return pw.ClipRRect(
+      horizontalRadius: 6,
+      verticalRadius: 6,
+      child: pw.Table(
+        border: const pw.TableBorder(
+          horizontalInside: pw.BorderSide(color: PdfColors.grey300, width: 0.4),
+        ),
+        columnWidths: const {
+          0: pw.FlexColumnWidth(4.4),
+          1: pw.FlexColumnWidth(0.9),
+          2: pw.FlexColumnWidth(1.5),
+          3: pw.FlexColumnWidth(0.8),
+          4: pw.FlexColumnWidth(1.6),
+        },
+        children: [
+          pw.TableRow(
+            decoration: pw.BoxDecoration(color: brand),
+            children: [
+              _th(labels.description),
+              _th(labels.qty, align: pw.TextAlign.center),
+              _th(labels.price, align: pw.TextAlign.right),
+              _th(labels.tax, align: pw.TextAlign.right),
+              _th(labels.amount, align: pw.TextAlign.right),
+            ],
+          ),
+          for (var i = 0; i < quote.items.length; i++)
+            pw.TableRow(
+              decoration: pw.BoxDecoration(color: i.isOdd ? alt : PdfColors.white),
+              children: [
+                _tdCol(
+                  quote.items[i].label.isNotEmpty ? quote.items[i].label : RichMarkup.plain(quote.items[i].description),
+                  quote.items[i].label.isNotEmpty ? RichMarkup.plain(quote.items[i].description) : '',
+                ),
+                _td(_qty(quote.items[i].quantity), align: pw.TextAlign.center),
+                _td(_money(quote.items[i].unitPrice, company.currency), align: pw.TextAlign.right),
+                _td(taxPct, align: pw.TextAlign.right),
+                _td(_money(quote.items[i].amount, company.currency), align: pw.TextAlign.right, bold: true),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _partnershipTable(Quote quote, CompanyProfile company, PdfColor brand, PdfColor alt, DocLabels labels) {
+    return pw.ClipRRect(
+      horizontalRadius: 6,
+      verticalRadius: 6,
+      child: pw.Table(
+        border: const pw.TableBorder(
+          horizontalInside: pw.BorderSide(color: PdfColors.grey300, width: 0.4),
+        ),
+        columnWidths: const {
+          0: pw.FlexColumnWidth(2.2),
+          1: pw.FlexColumnWidth(4.2),
+          2: pw.FlexColumnWidth(2.0),
+        },
+        children: [
+          pw.TableRow(
+            decoration: pw.BoxDecoration(color: brand),
+            children: [
+              _th(labels.license),
+              _th(labels.description),
+              _th(labels.price, align: pw.TextAlign.right),
+            ],
+          ),
+          for (var i = 0; i < quote.items.length; i++)
+            pw.TableRow(
+              decoration: pw.BoxDecoration(color: i.isOdd ? alt : PdfColors.white),
+              children: [
+                _td(quote.items[i].label.isEmpty ? RichMarkup.plain(quote.items[i].description) : quote.items[i].label, bold: true),
                 pw.Padding(
-                  padding: const pw.EdgeInsets.all(6),
+                  padding: const pw.EdgeInsets.all(7),
                   child: pw.Column(
                     mainAxisSize: pw.MainAxisSize.min,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: RichMarkup.toPdf(line.description.isEmpty ? ' ' : line.description, baseSize: 9),
+                    children: RichMarkup.toPdf(quote.items[i].description.isEmpty ? ' ' : quote.items[i].description, baseSize: 9),
                   ),
                 ),
-                _cell(
-                  '${formatMoney(line.unitPrice, currency: company.currency)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
+                _td(
+                  '${_money(quote.items[i].unitPrice, company.currency)}${quote.items[i].unit.isEmpty ? '' : ' ${quote.items[i].unit}'}',
                   align: pw.TextAlign.right,
                   bold: true,
                 ),
-              ]),
-          ],
-        ),
-      );
-    }
-    return widgets;
+              ],
+            ),
+        ],
+      ),
+    );
   }
 
-  static pw.Widget _cell(String text, {bool header = false, bool bold = false, pw.TextAlign align = pw.TextAlign.left}) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.all(6),
-      child: pw.Text(
-        text,
-        textAlign: align,
-        style: pw.TextStyle(
-          fontSize: header ? 8 : 9,
-          fontWeight: header || bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-          color: header ? PdfColors.white : PdfColors.grey900,
+  static pw.Widget _totals(Quote quote, CompanyProfile company, PdfColor brand, PdfColor alt, DocLabels labels) {
+    return pw.Align(
+      alignment: pw.Alignment.centerRight,
+      child: pw.SizedBox(
+        width: 220,
+        child: pw.Column(
+          children: [
+            _totalLine(labels.subtotal, _money(quote.subtotal, company.currency)),
+            _totalLine(
+              '${labels.tax}${quote.taxRate > 0 ? ' (${quote.taxRate.toStringAsFixed(0)}%)' : ''}',
+              _money(quote.taxAmount, company.currency),
+            ),
+            pw.Container(
+              margin: const pw.EdgeInsets.only(top: 4),
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: pw.BoxDecoration(color: alt, borderRadius: pw.BorderRadius.circular(5)),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text(labels.total, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+                  pw.Text(_money(quote.total, company.currency),
+                      style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: brand)),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  static pw.Widget _header(
+  static pw.Widget _totalLine(String label, String value) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text(label, style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey700)),
+          pw.Text(value, style: const pw.TextStyle(fontSize: 9.5)),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _th(String text, {pw.TextAlign align = pw.TextAlign.left}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: pw.Text(
+        text.toUpperCase(),
+        textAlign: align,
+        style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white, letterSpacing: 0.4),
+      ),
+    );
+  }
+
+  static pw.Widget _td(String text, {pw.TextAlign align = pw.TextAlign.left, bool bold = false}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(fontSize: 9.5, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal),
+      ),
+    );
+  }
+
+  static pw.Widget _tdCol(String title, String subtitle) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(title, style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+          if (subtitle.trim().isNotEmpty)
+            pw.Text(subtitle, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _chrome(
     DocShape shape,
     PdfColor brand,
     PdfColor accent,
@@ -262,184 +472,377 @@ class QuotePdf {
     pw.MemoryImage? logo,
     String title,
     String number,
+    bool firstPage,
   ) {
-    final onBrand = shape == DocShape.modern || shape == DocShape.bold;
-    final nameColor = onBrand ? PdfColors.white : brand;
-    final muted = onBrand ? PdfColors.white : PdfColors.grey700;
-    final identity = pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        if (logo != null) ...[
-          pw.Container(width: 46, height: 46, child: pw.Image(logo, fit: pw.BoxFit.contain)),
-          pw.SizedBox(width: 10),
-        ],
-        pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(company.companyName.isEmpty ? 'DEVI PRO' : company.companyName,
-                  style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: nameColor)),
-              if (company.address.isNotEmpty || company.phone.isNotEmpty)
-                pw.Text(
-                  [company.address, company.phone].where((e) => e.isNotEmpty).join('\n'),
-                  style: pw.TextStyle(fontSize: 9, color: muted),
-                ),
-              if (company.rccmNif.isNotEmpty)
-                pw.Text(company.rccmNif, style: pw.TextStyle(fontSize: 8, color: muted)),
-            ],
-          ),
-        ),
-        pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.end,
+    final name = company.companyName.isEmpty ? 'DEVI PRO' : company.companyName;
+    if (!firstPage) {
+      return pw.Container(
+        color: brand,
+        padding: const pw.EdgeInsets.symmetric(horizontal: 36, vertical: 8),
+        child: pw.Row(
           children: [
-            pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: onBrand ? PdfColors.white : accent)),
-            pw.Text(number, style: pw.TextStyle(fontSize: 9, color: onBrand ? PdfColors.white : PdfColors.grey800)),
+            pw.Expanded(
+              child: pw.Text(name, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+            ),
+            pw.Text('$title  ·  $number', style: const pw.TextStyle(fontSize: 8, color: PdfColors.white)),
           ],
         ),
-      ],
-    );
+      );
+    }
 
     switch (shape) {
-      case DocShape.modern:
+      case DocShape.classic:
         return pw.Container(
-          width: double.infinity,
-          padding: const pw.EdgeInsets.all(14),
-          color: brand,
-          child: identity,
+          height: 96,
+          child: pw.Stack(
+            children: [
+              pw.Positioned(
+                left: 0,
+                top: 0,
+                child: pw.CustomPaint(
+                  size: const PdfPoint(92, 92),
+                  painter: (canvas, size) {
+                    canvas
+                      ..setFillColor(accent)
+                      ..moveTo(0, size.y)
+                      ..lineTo(size.x, size.y)
+                      ..lineTo(0, 0)
+                      ..fillPath();
+                  },
+                ),
+              ),
+              pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(28, 22, 36, 10),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    _logoBox(logo, company, brand, accent, size: 46),
+                    pw.SizedBox(width: 10),
+                    pw.Expanded(
+                      child: pw.Text(name, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: brand)),
+                    ),
+                    pw.Text(title, style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: brand, letterSpacing: 1.4)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       case DocShape.stripe:
-        return pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Container(width: 8, height: 72, color: brand),
-            pw.SizedBox(width: 12),
-            pw.Expanded(child: identity),
-          ],
-        );
-      case DocShape.rounded:
         return pw.Container(
-          padding: const pw.EdgeInsets.only(bottom: 12),
-          decoration: pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: brand, width: 1.5)),
-          ),
-          child: identity,
-        );
-      case DocShape.elegant:
-        return pw.Column(children: [
-          pw.Container(height: 4, color: accent),
-          pw.SizedBox(height: 10),
-          identity,
-          pw.SizedBox(height: 10),
-          pw.Container(height: 1, color: accent),
-        ]);
-      case DocShape.minimal:
-        return pw.Padding(padding: const pw.EdgeInsets.only(bottom: 8), child: identity);
-      case DocShape.bold:
-        return pw.Column(children: [
-          pw.Container(width: double.infinity, padding: const pw.EdgeInsets.all(14), color: brand, child: identity),
-          pw.Container(height: 6, color: accent),
-        ]);
-      case DocShape.frame:
-        return pw.Container(
-          padding: const pw.EdgeInsets.all(12),
-          decoration: pw.BoxDecoration(border: pw.Border.all(color: brand, width: 1.6)),
-          child: identity,
-        );
-      case DocShape.split:
-        return pw.Row(children: [
-          pw.Expanded(
-            child: pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              color: brand,
-              child: pw.Text(
-                company.companyName.isEmpty ? 'DEVI PRO' : company.companyName,
-                style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+          color: brand,
+          padding: const pw.EdgeInsets.fromLTRB(28, 22, 28, 22),
+          child: pw.Row(
+            children: [
+              _logoBox(logo, company, brand, accent, size: 42, onDark: true),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                child: pw.Text(name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
               ),
-            ),
-          ),
-          pw.Expanded(
-            child: pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              color: accent,
-              child: pw.Column(
+              pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
-                  pw.Text(number, style: const pw.TextStyle(fontSize: 9, color: PdfColors.white)),
+                  pw.Text(title, style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                  pw.Text('#$number', style: const pw.TextStyle(fontSize: 9, color: PdfColors.white)),
+                ],
+              ),
+            ],
+          ),
+        );
+      case DocShape.modern:
+        return pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(36, 28, 36, 4),
+          child: pw.Column(
+            children: [
+              _logoBox(logo, company, brand, accent, size: 56),
+              pw.SizedBox(height: 8),
+              pw.Text(name, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: brand)),
+            ],
+          ),
+        );
+      case DocShape.bold:
+        return pw.Column(
+          children: [
+            pw.Container(
+              width: double.infinity,
+              color: brand,
+              padding: const pw.EdgeInsets.fromLTRB(36, 22, 36, 18),
+              child: pw.Row(
+                children: [
+                  _logoBox(logo, company, brand, accent, size: 44, onDark: true),
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(
+                    child: pw.Text(name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                  ),
+                  pw.Text(title, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColors.white, letterSpacing: 1)),
                 ],
               ),
             ),
-          ),
-        ]);
-      case DocShape.stamp:
+            pw.Container(height: 6, color: accent),
+          ],
+        );
+      case DocShape.split:
         return pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Expanded(
               child: pw.Container(
-                padding: const pw.EdgeInsets.only(bottom: 12),
-                decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: brand, width: 2))),
-                child: identity,
+                color: brand,
+                padding: const pw.EdgeInsets.fromLTRB(28, 20, 16, 20),
+                child: pw.Row(
+                  children: [
+                    _logoBox(logo, company, brand, accent, size: 40, onDark: true),
+                    pw.SizedBox(width: 10),
+                    pw.Expanded(
+                      child: pw.Text(name, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                    ),
+                  ],
+                ),
               ),
             ),
-            pw.SizedBox(width: 10),
-            pw.Container(
-              width: 52,
-              height: 52,
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                shape: pw.BoxShape.circle,
-                border: pw.Border.all(color: accent, width: 2),
+            pw.Expanded(
+              child: pw.Container(
+                color: accent,
+                padding: const pw.EdgeInsets.fromLTRB(16, 20, 28, 20),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(title, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                    pw.Text('#$number', style: const pw.TextStyle(fontSize: 9, color: PdfColors.white)),
+                  ],
+                ),
               ),
-              child: pw.Text(title.substring(0, 1),
-                  style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: accent)),
             ),
           ],
         );
-      case DocShape.classic:
-        return pw.Container(
-          padding: const pw.EdgeInsets.only(bottom: 12),
-          decoration: pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: brand, width: 2)),
+      case DocShape.elegant:
+        return pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(36, 22, 36, 0),
+          child: pw.Column(
+            children: [
+              pw.Row(
+                children: [
+                  _logoBox(logo, company, brand, accent, size: 44),
+                  pw.SizedBox(width: 10),
+                  pw.Expanded(
+                    child: pw.Text(name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: brand)),
+                  ),
+                  pw.Text(title, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, letterSpacing: 1.2)),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+              pw.Container(height: 2, color: brand),
+            ],
           ),
-          child: identity,
+        );
+      case DocShape.frame:
+        return pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(36, 22, 36, 0),
+          child: pw.Row(
+            children: [
+              _logoBox(logo, company, brand, accent, size: 48),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                child: pw.Text(name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: brand)),
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(title, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: brand)),
+                  pw.Text('#$number', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                ],
+              ),
+            ],
+          ),
+        );
+      case DocShape.rounded:
+        return pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(36, 24, 36, 0),
+          child: pw.Row(
+            children: [
+              _logoBox(logo, company, brand, accent, size: 48),
+              pw.SizedBox(width: 10),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(name, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: brand)),
+                    if (company.email.isNotEmpty)
+                      pw.Text(company.email, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                  ],
+                ),
+              ),
+              pw.Text(title, style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, letterSpacing: 1.4)),
+            ],
+          ),
+        );
+      case DocShape.stamp:
+        return pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(36, 24, 36, 4),
+          child: pw.Column(
+            children: [
+              _logoBox(logo, company, brand, accent, size: 58),
+              pw.SizedBox(height: 6),
+              pw.Text(name.toUpperCase(), style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: brand)),
+            ],
+          ),
+        );
+      case DocShape.minimal:
+        return pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(36, 24, 36, 0),
+          child: pw.Row(
+            children: [
+              _logoBox(logo, company, brand, accent, size: 40),
+              pw.SizedBox(width: 10),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(name, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    if (company.address.isNotEmpty)
+                      pw.Text(company.address, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                  ],
+                ),
+              ),
+              pw.Text(title, style: const pw.TextStyle(fontSize: 14, color: PdfColors.grey600, letterSpacing: 1.5)),
+            ],
+          ),
         );
     }
   }
 
-  static pw.Widget _tableHeader(PdfColor brand) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.only(bottom: 6),
-      decoration: const pw.BoxDecoration(
-        border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey400)),
+  static pw.Widget _footer(
+    DocShape shape,
+    PdfColor brand,
+    PdfColor accent,
+    CompanyProfile company,
+    Quote quote,
+    DocLabels labels,
+    bool isInvoice,
+    bool isPaid,
+    int page,
+    int pages,
+  ) {
+    final coords = [
+      if (company.address.isNotEmpty) company.address,
+      if (company.phone.isNotEmpty) company.phone,
+      if (company.email.isNotEmpty) company.email,
+      if (company.rccmNif.isNotEmpty) company.rccmNif,
+    ].join('  ·  ');
+    final pageLabel = '$page / $pages';
+
+    if (shape == DocShape.stamp || shape == DocShape.modern) {
+      return pw.Container(
+        color: shape == DocShape.stamp ? PdfColors.grey900 : brand,
+        padding: const pw.EdgeInsets.fromLTRB(36, 12, 36, 14),
+        child: pw.Row(
+          children: [
+            pw.Expanded(
+              child: pw.Text(
+                coords.isEmpty ? labels.thanks : coords,
+                style: const pw.TextStyle(fontSize: 8, color: PdfColors.white),
+              ),
+            ),
+            pw.Text(
+              isInvoice ? _money(quote.total, company.currency) : pageLabel,
+              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (shape == DocShape.classic) {
+      return pw.Container(
+        height: 36,
+        child: pw.Stack(
+          children: [
+            pw.Positioned(
+              right: 0,
+              bottom: 0,
+              child: pw.CustomPaint(
+                size: const PdfPoint(48, 36),
+                painter: (canvas, size) {
+                  canvas
+                    ..setFillColor(brand)
+                    ..moveTo(size.x, 0)
+                    ..lineTo(size.x, size.y)
+                    ..lineTo(0, 0)
+                    ..fillPath();
+                },
+              ),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.fromLTRB(36, 10, 56, 8),
+              child: pw.Row(
+                children: [
+                  pw.Expanded(child: pw.Text(coords, style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600))),
+                  pw.Text(pageLabel, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (shape == DocShape.bold || shape == DocShape.split) {
+      return pw.Container(height: 8, color: accent);
+    }
+
+    return pw.Padding(
+      padding: const pw.EdgeInsets.fromLTRB(36, 8, 36, 14),
+      child: pw.Row(
+        children: [
+          pw.Expanded(child: pw.Text(coords, style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600))),
+          pw.Text(pageLabel, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+        ],
       ),
-      child: pw.Row(children: [
-        pw.Expanded(flex: 5, child: pw.Text('DESCRIPTION', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
-        pw.SizedBox(width: 36, child: pw.Text('QTÉ', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
-        pw.SizedBox(width: 70, child: pw.Text('P.U.', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
-        pw.SizedBox(width: 78, child: pw.Text('MONTANT', textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700))),
-      ]),
     );
   }
 
-  static pw.Widget _tableRow(QuoteLine line, String currency) {
-    String qty() {
-      if (line.quantity == line.quantity.roundToDouble()) return line.quantity.toStringAsFixed(0);
-      return line.quantity.toStringAsFixed(2);
+  static pw.Widget _logoBox(
+    pw.MemoryImage? logo,
+    CompanyProfile company,
+    PdfColor brand,
+    PdfColor accent, {
+    double size = 44,
+    bool onDark = false,
+  }) {
+    if (logo != null) {
+      return pw.Container(
+        width: size,
+        height: size,
+        child: pw.Image(logo, fit: pw.BoxFit.contain),
+      );
     }
-
-    String money(num v) => formatMoney(v, currency: currency, withCode: false);
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 6),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Expanded(flex: 5, child: pw.Text(line.description, style: const pw.TextStyle(fontSize: 10))),
-          pw.SizedBox(width: 36, child: pw.Text(qty(), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 10))),
-          pw.SizedBox(width: 70, child: pw.Text(money(line.unitPrice), textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
-          pw.SizedBox(width: 78, child: pw.Text(money(line.amount), textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 10))),
-        ],
+    return pw.Container(
+      width: size,
+      height: size,
+      alignment: pw.Alignment.center,
+      decoration: pw.BoxDecoration(
+        color: onDark ? PdfColors.white : accent,
+        borderRadius: pw.BorderRadius.circular(6),
       ),
+      child: pw.Text(
+        company.initials,
+        style: pw.TextStyle(
+          fontSize: size * 0.32,
+          fontWeight: pw.FontWeight.bold,
+          color: onDark ? brand : PdfColors.white,
+        ),
+      ),
+    );
+  }
+
+  static String _qty(double q) => q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(2);
+
+  static String _money(num v, String currency) => formatMoney(v, currency: currency, withCode: false);
+
+  static PdfColor _tint(PdfColor c, double amount) {
+    return PdfColor(
+      1 - (1 - c.red) * amount,
+      1 - (1 - c.green) * amount,
+      1 - (1 - c.blue) * amount,
     );
   }
 

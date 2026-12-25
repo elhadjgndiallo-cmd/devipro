@@ -243,30 +243,80 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   }
 
   Widget _miniPreview(DocShape s) {
-    final name = _nameCtrl.text.trim().isEmpty ? 'DEVI PRO' : _nameCtrl.text.trim();
-    Widget bar({required Color color, double h = 6}) => Container(height: h, color: color);
+    final alt = Color.alphaBlend(_brand.withValues(alpha: 0.12), Colors.white);
+    Widget table() => Column(
+          children: [
+            Container(height: 8, color: _brand),
+            Container(height: 5, color: alt),
+            Container(height: 5, color: Colors.white),
+            Container(height: 5, color: alt),
+          ],
+        );
+    Widget header({required Widget child, Color? color}) => Container(
+          height: 16,
+          color: color,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: child,
+        );
     switch (s) {
-      case DocShape.modern:
-        return Container(color: _brand, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8, color: Colors.white)));
-      case DocShape.stripe:
-        return Row(children: [Container(width: 6, color: _brand), const SizedBox(width: 6), Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8, color: AppColors.navy)))]);
-      case DocShape.elegant:
-        return Column(children: [bar(color: _accent, h: 3), const Spacer(), Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)), const Spacer(), bar(color: _accent, h: 1)]);
-      case DocShape.minimal:
-        return Align(alignment: Alignment.centerLeft, child: Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)));
-      case DocShape.bold:
-        return Column(children: [Expanded(child: Container(color: _brand)), bar(color: _accent, h: 5)]);
-      case DocShape.frame:
-        return Container(decoration: BoxDecoration(border: Border.all(color: _brand, width: 1.5)), alignment: Alignment.center, child: Text('DEVIS', style: AppFonts.mono(size: 8, color: _brand)));
-      case DocShape.split:
-        return Row(children: [Expanded(child: Container(color: _brand)), Expanded(child: Container(color: _accent))]);
-      case DocShape.stamp:
-        return Row(children: [Expanded(child: Container(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _brand, width: 2))))), const SizedBox(width: 6), Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _accent, width: 2)))]);
-      case DocShape.rounded:
-        return Container(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _brand, width: 1.5))), alignment: Alignment.bottomLeft, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)));
       case DocShape.classic:
-        return Container(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _brand, width: 2))), alignment: Alignment.bottomLeft, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.mono(size: 8)));
+        return Stack(children: [
+          Positioned(left: 0, top: 0, child: CustomPaint(size: const Size(18, 18), painter: _MiniCorner(_accent))),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(children: [const SizedBox(height: 12), table()]),
+          ),
+        ]);
+      case DocShape.stripe:
+        return Column(children: [header(color: _brand, child: const SizedBox.shrink()), const SizedBox(height: 4), table()]);
+      case DocShape.modern:
+        return Column(children: [
+          Container(width: 10, height: 10, decoration: BoxDecoration(color: _brand, shape: BoxShape.circle)),
+          const SizedBox(height: 4),
+          table(),
+          const Spacer(),
+          Container(height: 6, color: _brand),
+        ]);
+      case DocShape.rounded:
+        return Column(children: [
+          Align(alignment: Alignment.centerRight, child: Text('INV', style: AppFonts.mono(size: 7, color: _brand))),
+          table(),
+        ]);
+      case DocShape.elegant:
+        return Column(children: [
+          Container(height: 2, color: _brand),
+          const SizedBox(height: 4),
+          table(),
+        ]);
+      case DocShape.minimal:
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('INVOICE', style: AppFonts.mono(size: 7, color: AppColors.inkSoft)),
+          const SizedBox(height: 4),
+          table(),
+        ]);
+      case DocShape.bold:
+        return Column(children: [header(color: _brand, child: const SizedBox.shrink()), Container(height: 3, color: _accent), const SizedBox(height: 3), table()]);
+      case DocShape.frame:
+        return Column(children: [
+          Row(children: [Container(width: 10, height: 10, color: _brand), const Spacer(), Text('INV', style: AppFonts.mono(size: 7, color: _brand))]),
+          const SizedBox(height: 3),
+          table(),
+        ]);
+      case DocShape.split:
+        return Column(children: [
+          Row(children: [Expanded(child: Container(height: 14, color: _brand)), Expanded(child: Container(height: 14, color: _accent))]),
+          const SizedBox(height: 3),
+          table(),
+        ]);
+      case DocShape.stamp:
+        return Column(children: [
+          Container(width: 12, height: 12, decoration: BoxDecoration(color: _accent, shape: BoxShape.circle)),
+          const SizedBox(height: 3),
+          table(),
+          const Spacer(),
+          Container(height: 7, color: const Color(0xFF1A1A1A)),
+        ]);
     }
   }
 
@@ -290,4 +340,22 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
           .toList(),
     );
   }
+}
+
+class _MiniCorner extends CustomPainter {
+  final Color color;
+  _MiniCorner(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniCorner oldDelegate) => oldDelegate.color != color;
 }
