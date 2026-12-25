@@ -319,7 +319,7 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
                   const SizedBox(height: 6),
                   TextField(
                     controller: _offerTitleCtrl,
-                    textCapitalization: TextCapitalization.characters,
+                    textCapitalization: TextCapitalization.sentences,
                     maxLines: 2,
                     decoration: const InputDecoration(hintText: 'OFFRE DE SOLUTION DE GESTION SCOLAIRE'),
                   ),

@@ -276,53 +276,51 @@ class _DocumentBody extends StatelessWidget {
             style: AppFonts.body(size: 12.5, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline),
           ),
         ),
-        Table(
-          border: TableBorder.all(color: AppColors.line, width: 0.8),
-          columnWidths: const {
-            0: FlexColumnWidth(2.2),
-            1: FlexColumnWidth(4),
-            2: FlexColumnWidth(2),
-          },
-          children: [
-            TableRow(
-              decoration: BoxDecoration(color: accent),
-              children: [
-                _th('Type de licence'),
-                _th('Description'),
-                _th('Prix'),
-              ],
-            ),
-            for (final line in quote.items)
-              TableRow(children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(line.label.isEmpty ? RichMarkup.plain(line.description) : line.label,
-                      style: AppFonts.body(size: 11, weight: FontWeight.w700)),
+        Container(
+          decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: accent,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(flex: 2, child: Text('Type de licence', style: AppFonts.mono(size: 9.5, weight: FontWeight.w700, color: Colors.white))),
+                    Expanded(flex: 4, child: Text('Description', style: AppFonts.mono(size: 9.5, weight: FontWeight.w700, color: Colors.white))),
+                    Expanded(flex: 2, child: Text('Prix', textAlign: TextAlign.right, style: AppFonts.mono(size: 9.5, weight: FontWeight.w700, color: Colors.white))),
+                  ],
                 ),
-                Padding(
+              ),
+              for (final line in quote.items)
+                Container(
                   padding: const EdgeInsets.all(8),
-                  child: RichMarkup.toWidget(line.description, baseSize: 10.5),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    '${formatMoney(line.unitPrice, currency: company.currency)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
-                    textAlign: TextAlign.right,
-                    style: AppFonts.mono(size: 10.5, weight: FontWeight.w600),
+                  decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: Text(line.label.isEmpty ? RichMarkup.plain(line.description) : line.label,
+                            style: AppFonts.body(size: 11, weight: FontWeight.w700)),
+                      ),
+                      Expanded(flex: 4, child: RichMarkup.toWidget(line.description, baseSize: 10.5)),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          '${formatMoney(line.unitPrice, currency: company.currency)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
+                          textAlign: TextAlign.right,
+                          style: AppFonts.mono(size: 10.5, weight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ]),
-          ],
+            ],
+          ),
         ),
       ],
     ];
-  }
-
-  Widget _th(String label) {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Text(label, style: AppFonts.mono(size: 9.5, weight: FontWeight.w700, color: Colors.white)),
-    );
   }
 
   Widget _header() {

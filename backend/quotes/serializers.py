@@ -1,11 +1,17 @@
+import json
 from datetime import date, datetime
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, ProgrammingError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Quote, QuoteItem
+
+
+def _item_fields(item_data):
+    allowed = {"service", "label", "description", "unit", "quantity", "unit_price"}
+    return {k: v for k, v in item_data.items() if k in allowed}
 
 
 def _as_date(value):
@@ -79,6 +85,26 @@ class QuoteSerializer(serializers.ModelSerializer):
         invoice = self._invoice(obj)
         return invoice.number if invoice is not None else None
 
+    def validate_offer_sections(self, value):
+        if value in (None, "", []):
+            return []
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except json.JSONDecodeError:
+                raise serializers.ValidationError("Format de sections invalide.")
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Les sections doivent être une liste.")
+        out = []
+        for item in value:
+            if not isinstance(item, dict):
+                continue
+            out.append({
+                "heading": str(item.get("heading") or "")[:255],
+                "body": str(item.get("body") or ""),
+            })
+        return out
+
     def validate_client(self, client):
         user = self.context["request"].user
         if client.company.user_id != user.id:
@@ -104,14 +130,21 @@ class QuoteSerializer(serializers.ModelSerializer):
                 with transaction.atomic():
                     quote = Quote.objects.create(company=company, **validated_data)
                     for item_data in items_data:
-                        item_data.pop("id", None)
-                        item_data.pop("amount", None)
-                        QuoteItem.objects.create(quote=quote, **item_data)
+                        QuoteItem.objects.create(quote=quote, **_item_fields(item_data))
                     quote.refresh_from_db()
                     return quote
             except IntegrityError as exc:
                 last_error = exc
                 validated_data.pop("number", None)
+            except (OperationalError, ProgrammingError) as exc:
+                raise serializers.ValidationError(
+                    {
+                        "detail": (
+                            "La base de données n'est pas à jour. "
+                            "Sur le serveur, lancez : python manage.py migrate"
+                        )
+                    }
+                ) from exc
         raise serializers.ValidationError(
             {"detail": "Impossible d'attribuer un numéro. Réessayez."}
         ) from last_error
@@ -129,9 +162,7 @@ class QuoteSerializer(serializers.ModelSerializer):
             if items_data is not None:
                 instance.items.all().delete()
                 for item_data in items_data:
-                    item_data.pop("id", None)
-                    item_data.pop("amount", None)
-                    QuoteItem.objects.create(quote=instance, **item_data)
+                    QuoteItem.objects.create(quote=instance, **_item_fields(item_data))
             instance.refresh_from_db()
             invoice = self._invoice(instance)
             if invoice is not None:

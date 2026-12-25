@@ -91,7 +91,7 @@ class _RichTextEditorState extends State<RichTextEditor> {
               PopupMenuButton<Color>(
                 tooltip: 'Couleur',
                 onSelected: (color) {
-                  final hex = (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+                  final hex = (color.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
                   _wrap('{#$hex}', '{/c}');
                 },
                 itemBuilder: (_) => [

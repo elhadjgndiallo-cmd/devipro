@@ -52,31 +52,38 @@ class QuotePdf {
 
     final title = quote.heading(isInvoice: isInvoice);
     final number = isInvoice ? (invoiceNumber ?? quote.number) : quote.number;
-    final doc = pw.Document();
+    var doc = pw.Document();
     final shape = company.docShape;
 
     if (quote.isOffer && !isInvoice) {
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.fromLTRB(36, 28, 36, 36),
-          header: (ctx) => pw.Column(children: [
-            _header(shape, brand, accent, company, logo, title, number),
-            pw.SizedBox(height: 10),
-          ]),
-          footer: (ctx) => pw.Text(
-            [
-              if (company.address.isNotEmpty) company.address,
-              if (company.phone.isNotEmpty) company.phone,
-              if (company.email.isNotEmpty) company.email,
-              if (company.rccmNif.isNotEmpty) company.rccmNif,
-            ].join('  |  '),
-            style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+      try {
+        doc.addPage(
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.fromLTRB(36, 28, 36, 36),
+            header: (ctx) => pw.Column(
+              mainAxisSize: pw.MainAxisSize.min,
+              children: [
+                _header(shape, brand, accent, company, logo, title, number),
+                pw.SizedBox(height: 8),
+              ],
+            ),
+            footer: (ctx) => pw.Text(
+              [
+                if (company.address.isNotEmpty) company.address,
+                if (company.phone.isNotEmpty) company.phone,
+                if (company.email.isNotEmpty) company.email,
+                if (company.rccmNif.isNotEmpty) company.rccmNif,
+              ].join('  |  '),
+              style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+            ),
+            build: (ctx) => _offerPages(quote, company, brand, accent),
           ),
-          build: (ctx) => _offerPages(quote, company, brand, accent),
-        ),
-      );
-      return doc.save();
+        );
+        return doc.save();
+      } catch (_) {
+        doc = pw.Document();
+      }
     }
 
     doc.addPage(
@@ -214,8 +221,9 @@ class QuotePdf {
                 pw.Padding(
                   padding: const pw.EdgeInsets.all(6),
                   child: pw.Column(
+                    mainAxisSize: pw.MainAxisSize.min,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: RichMarkup.toPdf(line.description, baseSize: 9),
+                    children: RichMarkup.toPdf(line.description.isEmpty ? ' ' : line.description, baseSize: 9),
                   ),
                 ),
                 _cell(

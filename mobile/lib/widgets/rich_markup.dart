@@ -29,6 +29,7 @@ class RichMarkup {
     if (raw.trim().isEmpty) return const SizedBox.shrink();
     final lines = raw.split('\n');
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final line in lines)
@@ -52,19 +53,17 @@ class RichMarkup {
       mark = numbered.group(1)!.trim();
       content = line.substring(numbered.end);
     }
-    final rich = Text.rich(
-      TextSpan(children: parseInline(content, RichInlineStyle(size: baseSize, color: color))),
-    );
-    if (mark == null) return rich;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: bullet ? 16 : 22,
-          child: Text(mark, style: TextStyle(fontSize: baseSize, height: 1.35, color: color, fontWeight: FontWeight.w600)),
-        ),
-        Expanded(child: rich),
-      ],
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (mark != null)
+            TextSpan(
+              text: '$mark ',
+              style: TextStyle(fontSize: baseSize, height: 1.35, color: color, fontWeight: FontWeight.w600),
+            ),
+          ...parseInline(content, RichInlineStyle(size: baseSize, color: color)),
+        ],
+      ),
     );
   }
 
@@ -85,7 +84,7 @@ class RichMarkup {
         kind = p.$1;
       }
     }
-    if (best == null) {
+    if (best == null || best.end <= best.start) {
       return [TextSpan(text: text, style: style.toTextStyle())];
     }
     final out = <InlineSpan>[];
@@ -133,19 +132,17 @@ class RichMarkup {
       mark = numbered.group(1)!.trim();
       content = line.substring(numbered.end);
     }
-    final rich = pw.RichText(
-      text: pw.TextSpan(children: parsePdfInline(content, PdfInlineStyle(size: baseSize, color: color))),
-    );
-    if (mark == null) return rich;
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.SizedBox(
-          width: bullet ? 12 : 16,
-          child: pw.Text(mark, style: pw.TextStyle(fontSize: baseSize, fontWeight: pw.FontWeight.bold, color: color)),
-        ),
-        pw.Expanded(child: rich),
-      ],
+    return pw.RichText(
+      text: pw.TextSpan(
+        children: [
+          if (mark != null)
+            pw.TextSpan(
+              text: '$mark ',
+              style: pw.TextStyle(fontSize: baseSize, fontWeight: pw.FontWeight.bold, color: color),
+            ),
+          ...parsePdfInline(content, PdfInlineStyle(size: baseSize, color: color)),
+        ],
+      ),
     );
   }
 
@@ -166,7 +163,7 @@ class RichMarkup {
         kind = p.$1;
       }
     }
-    if (best == null) {
+    if (best == null || best.end <= best.start) {
       return [pw.TextSpan(text: text, style: style.toPdfStyle())];
     }
     final out = <pw.InlineSpan>[];
@@ -206,13 +203,16 @@ class RichInlineStyle {
         size: size ?? this.size,
       );
 
-  TextStyle toTextStyle() => TextStyle(
-        fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-        fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-        color: color,
-        fontSize: size,
-        height: 1.35,
-      );
+  TextStyle toTextStyle() {
+    final s = size;
+    return TextStyle(
+      fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+      fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+      color: color,
+      fontSize: s == null ? null : s.clamp(8, 22).toDouble(),
+      height: 1.35,
+    );
+  }
 }
 
 class PdfInlineStyle {
@@ -229,10 +229,13 @@ class PdfInlineStyle {
         size: size ?? this.size,
       );
 
-  pw.TextStyle toPdfStyle() => pw.TextStyle(
-        fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-        fontStyle: italic ? pw.FontStyle.italic : pw.FontStyle.normal,
-        color: color,
-        fontSize: size,
-      );
+  pw.TextStyle toPdfStyle() {
+    final s = size;
+    return pw.TextStyle(
+      fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+      fontStyle: italic ? pw.FontStyle.italic : pw.FontStyle.normal,
+      color: color,
+      fontSize: s == null ? null : s.clamp(8, 18).toDouble(),
+    );
+  }
 }
