@@ -28,6 +28,11 @@ class CompanySerializer(serializers.ModelSerializer):
             "address": {"required": False, "allow_blank": True},
             "phone": {"required": False, "allow_blank": True},
             "rccm_nif": {"required": False, "allow_blank": True},
+            "currency": {"required": False},
+            "language": {"required": False},
+            "doc_shape": {"required": False},
+            "brand_color": {"required": False},
+            "accent_color": {"required": False},
         }
 
     def get_owner_name(self, obj):

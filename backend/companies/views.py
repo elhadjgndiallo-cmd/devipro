@@ -32,7 +32,9 @@ class CompanyViewSet(viewsets.ModelViewSet):
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def get_permissions(self):
-        if getattr(self, "action", None) == "me" and self.request.method == "GET":
+        action = getattr(self, "action", None)
+        # GET/POST profil (langue, devise, modeles) : tout compte connecte.
+        if action in ("me", "save_me"):
             return [permissions.IsAuthenticated()]
         return super().get_permissions()
 
@@ -48,11 +50,20 @@ class CompanyViewSet(viewsets.ModelViewSet):
             return qs
         return qs.filter(user=self.request.user)
 
-    @action(detail=False, methods=["get", "patch", "put"])
+    @action(detail=False, methods=["get", "patch", "put", "post"])
     def me(self, request):
         company = Company.objects.get(user=request.user)
         if request.method == "GET":
             return Response(self.get_serializer(company).data)
+        serializer = self.get_serializer(company, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["post"], url_path="me/save")
+    def save_me(self, request):
+        """POST /companies/me/save/ — evite PATCH, souvent bloque chez o2switch."""
+        company = Company.objects.get(user=request.user)
         serializer = self.get_serializer(company, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()

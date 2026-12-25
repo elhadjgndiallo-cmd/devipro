@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/models.dart';
 import '../../services/api_service.dart';
+import '../../services/app_settings.dart';
 import '../../services/quote_pdf.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -48,8 +49,8 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
           phone: company.phone,
           email: company.email,
           rccmNif: company.rccmNif,
-          currency: company.currency,
-          language: company.language,
+          currency: AppSettings.instance.currency,
+          language: AppSettings.instance.language,
           brandColor: company.brandColor,
           accentColor: company.accentColor,
           docShape: company.docShape,

@@ -262,16 +262,50 @@ class ApiService {
   }) async {
     final hasFile = (logoPath != null && logoPath.isNotEmpty) || (logoBytes != null && logoBytes.isNotEmpty);
     if (!hasFile) {
-      return _patch('/companies/me/', fields);
+      return _postCompanySave(fields);
     }
+    try {
+      return await _multipartCompanySave(
+        '/companies/me/save/',
+        fields,
+        logoPath: logoPath,
+        logoBytes: logoBytes,
+        logoName: logoName,
+      );
+    } on ApiException {
+      return _multipartCompanySave(
+        '/companies/me/',
+        fields,
+        logoPath: logoPath,
+        logoBytes: logoBytes,
+        logoName: logoName,
+      );
+    }
+  }
+
+  Future<dynamic> _postCompanySave(Map<String, String> fields) async {
+    try {
+      return await _post('/companies/me/save/', fields);
+    } on ApiException {
+      return _post('/companies/me/', fields);
+    }
+  }
+
+  Future<dynamic> _multipartCompanySave(
+    String path,
+    Map<String, String> fields, {
+    String? logoPath,
+    List<int>? logoBytes,
+    String logoName = 'logo.png',
+  }) async {
     final token = await _storage.read(key: 'access_token');
-    final req = http.MultipartRequest('PATCH', Uri.parse('$baseUrl/companies/me/'));
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
     req.fields.addAll(fields);
     if (logoBytes != null && logoBytes.isNotEmpty) {
       req.files.add(http.MultipartFile.fromBytes('logo', logoBytes, filename: logoName));
-    } else {
-      req.files.add(await http.MultipartFile.fromPath('logo', logoPath!));
+    } else if (logoPath != null && logoPath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('logo', logoPath));
     }
     final streamed = await req.send();
     final res = await http.Response.fromStream(streamed);

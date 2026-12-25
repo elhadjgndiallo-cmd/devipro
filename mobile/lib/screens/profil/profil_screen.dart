@@ -78,8 +78,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
     );
     if (selected == null) return;
-    await AppSettings.instance.setLanguage(selected);
-    if (mounted) setState(() {});
+    final ok = await AppSettings.instance.setLanguage(selected);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? S.t('prefsSaved') : S.t('prefsSaveFailed'))),
+    );
   }
 
   Future<void> _pickCurrency() async {
@@ -94,8 +98,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
     );
     if (selected == null) return;
-    await AppSettings.instance.setCurrency(selected);
-    if (mounted) setState(() {});
+    final ok = await AppSettings.instance.setCurrency(selected);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? S.t('prefsSaved') : S.t('prefsSaveFailed'))),
+    );
   }
 
   Future<void> _logout() async {
@@ -154,7 +162,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           _settingsRow(S.t('phone'), _company.phone.isEmpty ? '—' : _company.phone),
           InkWell(
             onTap: _pickCurrency,
-            child: _settingsRow(S.t('currency'), AppSettings.instance.currencyLabel),
+            child: _settingsRow(S.t('currency'), '${AppSettings.instance.currencyLabel} →'),
           ),
           InkWell(
             onTap: () async {
@@ -180,7 +188,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           _settingsRow(S.t('notifications'), S.t('enabled')),
           InkWell(
             onTap: _pickLanguage,
-            child: _settingsRow(S.t('language'), AppSettings.instance.languageLabel),
+            child: _settingsRow(S.t('language'), '${AppSettings.instance.languageLabel} →'),
           ),
           if (_isStaff)
             InkWell(

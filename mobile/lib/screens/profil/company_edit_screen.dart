@@ -89,6 +89,16 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
     }
   }
 
+  Future<void> _selectShape(DocShape s) async {
+    setState(() => _shape = s);
+    try {
+      await ApiService.instance.updateMyCompany({'doc_shape': s.apiValue});
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   Future<void> _pickLogo() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 85);
     if (picked == null) return;
@@ -208,7 +218,7 @@ class _CompanyEditScreenState extends State<CompanyEditScreen> {
   Widget _templateCard(DocShape s) {
     final selected = _shape == s;
     return GestureDetector(
-      onTap: () => setState(() => _shape = s),
+      onTap: () => _selectShape(s),
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(

@@ -70,24 +70,32 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
-  Future<void> setLanguage(String code) async {
-    if (code != 'fr' && code != 'en') return;
+  Future<bool> setLanguage(String code) async {
+    if (code != 'fr' && code != 'en') return false;
     language = code;
     await persistLocal();
     notifyListeners();
     try {
-      await ApiService.instance.updateMyCompany({'language': code});
-    } catch (_) {}
+      final data = await ApiService.instance.updateMyCompany({'language': code});
+      if (data is Map) applyFromMap(Map<String, dynamic>.from(data));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<void> setCurrency(String code) async {
-    if (code.isEmpty) return;
+  Future<bool> setCurrency(String code) async {
+    if (code.isEmpty) return false;
     currency = code.toUpperCase();
     await persistLocal();
     notifyListeners();
     try {
-      await ApiService.instance.updateMyCompany({'currency': currency});
-    } catch (_) {}
+      final data = await ApiService.instance.updateMyCompany({'currency': currency});
+      if (data is Map) applyFromMap(Map<String, dynamic>.from(data));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void applyCompany(CompanyProfile company) {
