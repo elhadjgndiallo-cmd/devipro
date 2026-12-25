@@ -285,6 +285,29 @@ class _DashedLinePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+String currencySymbol(String? currency) {
+  switch ((currency ?? AppSettings.instance.currency).toUpperCase()) {
+    case 'USD':
+      return r'$';
+    case 'CAD':
+      return r'C$';
+    case 'EUR':
+      return '€';
+    case 'GBP':
+      return '£';
+    case 'CHF':
+      return 'CHF';
+    case 'MAD':
+      return 'DH';
+    case 'XOF':
+      return 'F';
+    case 'GNF':
+      return 'FG';
+    default:
+      return (currency ?? AppSettings.instance.currency).toUpperCase();
+  }
+}
+
 String formatMoney(num value, {String? currency, bool withCode = true}) {
   final code = (currency ?? AppSettings.instance.currency).toUpperCase();
   final whole = code == 'GNF' || code == 'XOF';
@@ -299,7 +322,11 @@ String formatMoney(num value, {String? currency, bool withCode = true}) {
   var formatted = buffer.toString();
   if (parts.length > 1) formatted = '$formatted.${parts[1]}';
   if (!withCode) return formatted;
-  return '$formatted $code';
+  final symbol = currencySymbol(code);
+  if (symbol == r'$' || symbol == '€' || symbol == '£' || symbol == r'C$') {
+    return '$symbol$formatted';
+  }
+  return '$symbol $formatted';
 }
 
 String formatGnf(num value, {String? currency, bool withCode = true}) =>

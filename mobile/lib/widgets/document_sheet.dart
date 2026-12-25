@@ -568,7 +568,7 @@ class DocumentSheet extends StatelessWidget {
   }
 
   String _qty(double q) => q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(2);
-  String _money(num v) => formatMoney(v, currency: company.currency, withCode: false);
+  String _money(num v) => formatMoney(v, currency: company.currency);
 }
 
 class _CornerPainter extends CustomPainter {

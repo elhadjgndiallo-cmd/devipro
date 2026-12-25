@@ -836,7 +836,7 @@ class QuotePdf {
 
   static String _qty(double q) => q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(2);
 
-  static String _money(num v, String currency) => formatMoney(v, currency: currency, withCode: false);
+  static String _money(num v, String currency) => formatMoney(v, currency: currency);
 
   static PdfColor _tint(PdfColor c, double amount) {
     return PdfColor(
