@@ -285,27 +285,17 @@ class _DashedLinePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+/// $ et € à gauche ; GNF, XOF, MAD, etc. à droite (ex. `$5000` / `5000 GNF`).
+const _prefixSymbols = {
+  'USD': r'$',
+  'CAD': r'$',
+  'EUR': '€',
+  'GBP': '£',
+};
+
 String currencySymbol(String? currency) {
-  switch ((currency ?? AppSettings.instance.currency).toUpperCase()) {
-    case 'USD':
-      return r'$';
-    case 'CAD':
-      return r'C$';
-    case 'EUR':
-      return '€';
-    case 'GBP':
-      return '£';
-    case 'CHF':
-      return 'CHF';
-    case 'MAD':
-      return 'DH';
-    case 'XOF':
-      return 'F';
-    case 'GNF':
-      return 'FG';
-    default:
-      return (currency ?? AppSettings.instance.currency).toUpperCase();
-  }
+  final code = (currency ?? AppSettings.instance.currency).toUpperCase();
+  return _prefixSymbols[code] ?? code;
 }
 
 String formatMoney(num value, {String? currency, bool withCode = true}) {
@@ -322,11 +312,9 @@ String formatMoney(num value, {String? currency, bool withCode = true}) {
   var formatted = buffer.toString();
   if (parts.length > 1) formatted = '$formatted.${parts[1]}';
   if (!withCode) return formatted;
-  final symbol = currencySymbol(code);
-  if (symbol == r'$' || symbol == '€' || symbol == '£' || symbol == r'C$') {
-    return '$symbol$formatted';
-  }
-  return '$symbol $formatted';
+  final prefix = _prefixSymbols[code];
+  if (prefix != null) return '$prefix$formatted';
+  return '$formatted $code';
 }
 
 String formatGnf(num value, {String? currency, bool withCode = true}) =>
