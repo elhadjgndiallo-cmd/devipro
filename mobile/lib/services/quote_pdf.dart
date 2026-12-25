@@ -49,7 +49,7 @@ class QuotePdf {
       } catch (_) {}
     }
 
-    final title = isInvoice ? 'FACTURE' : 'DEVIS';
+    final title = quote.heading(isInvoice: isInvoice);
     final number = isInvoice ? (invoiceNumber ?? quote.number) : quote.number;
     final doc = pw.Document();
     final shape = company.docShape;
@@ -64,7 +64,7 @@ class QuotePdf {
             children: [
               _header(shape, brand, accent, company, logo, title, number),
               pw.SizedBox(height: 18),
-              pw.Text(company.language == 'en' ? 'Billed to' : 'Facturé à',
+              pw.Text(quote.clientLabel(isInvoice: isInvoice, english: company.language == 'en'),
                   style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
               pw.SizedBox(height: 3),
               pw.Text(quote.client.name, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),

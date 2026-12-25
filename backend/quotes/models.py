@@ -6,7 +6,7 @@ from django.utils import timezone
 
 
 class Quote(models.Model):
-    """Devis (section 4.5) - peut etre converti en facture (section 4.8)."""
+    """Devis ou offre commerciale - peut etre converti en facture."""
 
     class Status(models.TextChoices):
         DRAFT = "brouillon", "Brouillon"
@@ -15,6 +15,10 @@ class Quote(models.Model):
         REFUSED = "refuse", "Refuse"
         PAID = "paye", "Paye"
 
+    class Kind(models.TextChoices):
+        DEVIS = "devis", "Devis"
+        OFFRE = "offre", "Offre"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.ForeignKey(
         "companies.Company", on_delete=models.CASCADE, related_name="quotes"
@@ -22,6 +26,7 @@ class Quote(models.Model):
     client = models.ForeignKey(
         "clients.Client", on_delete=models.CASCADE, related_name="quotes"
     )
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.DEVIS)
     number = models.CharField(max_length=30, editable=False)
     date = models.DateField(default=timezone.localdate)
     expiration_date = models.DateField(null=True, blank=True)
@@ -50,7 +55,7 @@ class Quote(models.Model):
 
     def _generate_number(self):
         year = timezone.now().year
-        prefix = f"DV-{year}-"
+        prefix = f"OF-{year}-" if self.kind == self.Kind.OFFRE else f"DV-{year}-"
         last = (
             Quote.objects.filter(company=self.company, number__startswith=prefix)
             .order_by("-number")

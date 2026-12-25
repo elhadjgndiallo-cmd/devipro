@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
+import '../models/models.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
 import '../services/api_service.dart';
 import '../services/app_settings.dart';
@@ -11,6 +13,7 @@ import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/devis/devis_list_screen.dart';
 import '../screens/devis/new_devis_screen.dart';
 import '../screens/profil/profil_screen.dart';
+import '../theme/app_theme.dart';
 import '../widgets/bottom_nav.dart';
 
 /// Coquille de navigation principale : gère les 4 onglets (bas de la
@@ -58,8 +61,11 @@ class _AppShellState extends State<AppShell> {
       floatingActionButton: showFab
           ? DpFab(
               onPressed: () async {
-                final saved = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(builder: (_) => const NewDevisScreen()),
+                final navigator = Navigator.of(context);
+                final kind = await _pickDocKind();
+                if (kind == null || !mounted) return;
+                final saved = await navigator.push<bool>(
+                  MaterialPageRoute(builder: (_) => NewDevisScreen(kind: kind)),
                 );
                 if (saved == true && mounted) setState(() => _dataTick++);
               },
@@ -90,4 +96,42 @@ class _AppShellState extends State<AppShell> {
   void _goTo(int i) => setState(() => _index = i);
 
   void _exitAdmin() => Navigator.of(context).pop();
+
+  Future<DocKind?> _pickDocKind() {
+    return showModalBottomSheet<DocKind>(
+      context: context,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  S.t('newDocument'),
+                  style: AppFonts.display(size: 18, weight: FontWeight.w600, color: AppColors.navy),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.description_outlined, color: AppColors.navy),
+                title: Text(S.t('newQuote'), style: AppFonts.body(size: 15, weight: FontWeight.w600)),
+                subtitle: Text(S.t('newQuoteHint'), style: AppFonts.mono(size: 11)),
+                onTap: () => Navigator.pop(ctx, DocKind.devis),
+              ),
+              ListTile(
+                leading: const Icon(Icons.local_offer_outlined, color: AppColors.gold),
+                title: Text(S.t('newOffer'), style: AppFonts.body(size: 15, weight: FontWeight.w600)),
+                subtitle: Text(S.t('newOfferHint'), style: AppFonts.mono(size: 11)),
+                onTap: () => Navigator.pop(ctx, DocKind.offre),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

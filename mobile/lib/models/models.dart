@@ -1,3 +1,16 @@
+enum DocKind { devis, offre }
+
+extension DocKindX on DocKind {
+  String get apiValue => name;
+
+  String get label => this == DocKind.offre ? 'Offre' : 'Devis';
+
+  String get title => this == DocKind.offre ? 'OFFRE' : 'DEVIS';
+
+  static DocKind fromApi(String? value) =>
+      value == 'offre' ? DocKind.offre : DocKind.devis;
+}
+
 enum QuoteStatus { brouillon, envoye, accepte, refuse, paye }
 
 extension QuoteStatusX on QuoteStatus {
@@ -118,6 +131,7 @@ class QuoteLine {
 class Quote {
   final String id;
   final String number;
+  final DocKind kind;
   final Client client;
   final DateTime date;
   final List<QuoteLine> items;
@@ -133,6 +147,7 @@ class Quote {
     required this.client,
     required this.date,
     required this.items,
+    this.kind = DocKind.devis,
     this.taxRate = 18,
     this.discount = 0,
     this.status = QuoteStatus.brouillon,
@@ -140,7 +155,22 @@ class Quote {
     this.invoiceNumber,
   });
 
+  bool get isOffer => kind == DocKind.offre;
   bool get hasInvoice => invoiceId != null && invoiceId!.isNotEmpty;
+
+  String heading({bool isInvoice = false}) {
+    if (isInvoice) return 'FACTURE';
+    return kind.title;
+  }
+
+  String clientLabel({bool isInvoice = false, bool english = false}) {
+    if (english) {
+      if (isInvoice) return 'Billed to';
+      return isOffer ? 'Offered to' : 'Quoted to';
+    }
+    if (isInvoice) return 'Facturé à';
+    return isOffer ? 'Proposé à' : 'Destinataire';
+  }
 
   double get subtotal => items.fold(0, (sum, i) => sum + i.amount);
   double get taxAmount => subtotal * taxRate / 100;
@@ -170,6 +200,7 @@ class Quote {
     return Quote(
       id: json['id']?.toString() ?? '',
       number: json['number']?.toString() ?? '',
+      kind: DocKindX.fromApi(json['kind']?.toString()),
       client: Client(
         id: json['client']?.toString() ?? '',
         name: json['client_name']?.toString() ?? '',

@@ -184,7 +184,7 @@ class _DocumentBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(company.language == 'en' ? 'Billed to' : 'Facturé à', style: AppFonts.mono(size: 9.5)),
+              Text(quote.clientLabel(isInvoice: isInvoice, english: company.language == 'en'), style: AppFonts.mono(size: 9.5)),
               const SizedBox(height: 4),
               Text(quote.client.name, style: AppFonts.body(size: 13, weight: FontWeight.w600)),
               if (quote.client.phone.trim().isNotEmpty) ...[
@@ -283,7 +283,7 @@ class _DocumentBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              isInvoice ? 'FACTURE' : 'DEVIS',
+              quote.heading(isInvoice: isInvoice),
               style: AppFonts.display(size: 15, weight: FontWeight.w700, color: onBrand ? Colors.white : accent),
             ),
             Text(
@@ -348,7 +348,7 @@ class _DocumentBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(isInvoice ? 'FACTURE' : 'DEVIS',
+                  Text(quote.heading(isInvoice: isInvoice),
                       style: AppFonts.display(size: 15, weight: FontWeight.w700, color: Colors.white)),
                   Text(isInvoice ? (invoiceNumber ?? quote.number) : quote.number,
                       style: AppFonts.mono(size: 9.5, color: Colors.white70)),
@@ -374,7 +374,7 @@ class _DocumentBody extends StatelessWidget {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: accent, width: 2)),
-              child: Text(isInvoice ? 'F' : 'D',
+              child: Text(isInvoice ? 'F' : (quote.isOffer ? 'O' : 'D'),
                   style: AppFonts.display(size: 16, weight: FontWeight.w700, color: accent)),
             ),
           ],

@@ -16,6 +16,7 @@ class DevisListScreen extends StatefulWidget {
 
 class _DevisListScreenState extends State<DevisListScreen> {
   String _query = '';
+  String _filter = 'all';
   List<Quote> _quotes = [];
   bool _loading = true;
   String? _error;
@@ -54,9 +55,13 @@ class _DevisListScreenState extends State<DevisListScreen> {
   @override
   Widget build(BuildContext context) {
     final quotes = _quotes.where((q) {
+      if (_filter == 'devis' && q.isOffer) return false;
+      if (_filter == 'offre' && !q.isOffer) return false;
       if (_query.isEmpty) return true;
       final q1 = _query.toLowerCase();
-      return q.client.name.toLowerCase().contains(q1) || q.number.toLowerCase().contains(q1);
+      return q.client.name.toLowerCase().contains(q1) ||
+          q.number.toLowerCase().contains(q1) ||
+          q.kind.label.toLowerCase().contains(q1);
     }).toList();
 
     return Scaffold(
@@ -82,6 +87,17 @@ class _DevisListScreenState extends State<DevisListScreen> {
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  _chip('all', S.t('filterAll')),
+                  _chip('devis', S.t('filterQuotes')),
+                  _chip('offre', S.t('filterOffers')),
+                ],
+              ),
+            ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -97,7 +113,7 @@ class _DevisListScreenState extends State<DevisListScreen> {
               if (quotes.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text('Aucun devis pour le moment.',
+                  child: Text(S.t('noQuotes'),
                       style: AppFonts.body(size: 13, color: AppColors.inkSoft)),
                 ),
               ...quotes.map((q) => InkWell(
@@ -120,7 +136,7 @@ class _DevisListScreenState extends State<DevisListScreen> {
                               children: [
                                 Text(q.client.name, style: AppFonts.body(size: 14, weight: FontWeight.w600)),
                                 const SizedBox(height: 2),
-                                Text(q.number, style: AppFonts.mono(size: 10.5)),
+                                Text('${q.kind.label} · ${q.number}', style: AppFonts.mono(size: 10.5)),
                               ],
                             ),
                           ),
@@ -141,6 +157,23 @@ class _DevisListScreenState extends State<DevisListScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _chip(String value, String label) {
+    final selected = _filter == value;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => setState(() => _filter = value),
+      selectedColor: AppColors.gold,
+      labelStyle: AppFonts.mono(
+        size: 11,
+        weight: FontWeight.w600,
+        color: selected ? AppColors.navy : AppColors.inkSoft,
+      ),
+      side: BorderSide(color: selected ? AppColors.gold : AppColors.line),
+      backgroundColor: AppColors.paper,
     );
   }
 }

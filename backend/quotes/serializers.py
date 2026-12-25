@@ -45,13 +45,16 @@ class QuoteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Quote
         fields = [
-            "id", "number", "client", "client_name", "client_phone",
+            "id", "number", "kind", "client", "client_name", "client_phone",
             "client_address", "client_email", "date", "expiration_date",
             "tax_rate", "discount", "note", "status",
             "items", "subtotal", "tax_amount", "total", "created_at",
             "invoice_id", "invoice_number",
         ]
         read_only_fields = ["id", "number", "created_at", "invoice_id", "invoice_number"]
+        extra_kwargs = {
+            "kind": {"required": False},
+        }
 
     def _invoice(self, obj):
         try:
@@ -99,7 +102,7 @@ class QuoteSerializer(serializers.ModelSerializer):
                 last_error = exc
                 validated_data.pop("number", None)
         raise serializers.ValidationError(
-            {"detail": "Impossible d'attribuer un numéro de devis. Réessayez."}
+            {"detail": "Impossible d'attribuer un numéro. Réessayez."}
         ) from last_error
 
     def update(self, instance, validated_data):

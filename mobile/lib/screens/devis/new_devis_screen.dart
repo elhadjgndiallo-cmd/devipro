@@ -10,7 +10,8 @@ import 'pdf_preview_screen.dart';
 
 class NewDevisScreen extends StatefulWidget {
   final Quote? existing;
-  const NewDevisScreen({super.key, this.existing});
+  final DocKind kind;
+  const NewDevisScreen({super.key, this.existing, this.kind = DocKind.devis});
 
   @override
   State<NewDevisScreen> createState() => _NewDevisScreenState();
@@ -26,6 +27,8 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   List<Client> _clients = [];
 
   bool get _isEdit => widget.existing != null;
+  DocKind get _kind => widget.existing?.kind ?? widget.kind;
+  bool get _isOffer => _kind == DocKind.offre;
 
   double get _subtotal => _lines.fold(0, (s, l) => s + l.amount);
   double get _taxRate {
@@ -111,6 +114,7 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
     return Quote(
       id: widget.existing?.id ?? '',
       number: widget.existing?.number ?? 'Aperçu',
+      kind: _kind,
       client: _client!,
       date: widget.existing?.date ?? DateTime.now(),
       items: List.of(_lines),
@@ -139,6 +143,7 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   Map<String, dynamic> _payload() {
     return {
       'client': _client!.id,
+      'kind': _kind.apiValue,
       'tax_rate': _taxRate.toStringAsFixed(2),
       'discount': _discount.toStringAsFixed(2),
       'items': _lines
@@ -164,8 +169,10 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
           final convert = await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: const Text('Devis enregistré'),
-              content: const Text('Voulez-vous le transformer en facture maintenant ?'),
+              title: Text(_isOffer ? 'Offre enregistrée' : 'Devis enregistré'),
+              content: Text(_isOffer
+                  ? 'Voulez-vous transformer cette offre en facture maintenant ?'
+                  : 'Voulez-vous le transformer en facture maintenant ?'),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Plus tard')),
                 ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Facturer')),
@@ -193,7 +200,11 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_isEdit ? 'Devis modifié.' : 'Devis enregistré.')),
+        SnackBar(
+          content: Text(_isEdit
+              ? (_isOffer ? 'Offre modifiée.' : 'Devis modifié.')
+              : (_isOffer ? 'Offre enregistrée.' : 'Devis enregistré.')),
+        ),
       );
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -225,7 +236,11 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: DpTopBar(title: _isEdit ? 'Modifier le devis' : 'Nouveau devis'),
+      appBar: DpTopBar(
+        title: _isEdit
+            ? (_isOffer ? 'Modifier l’offre' : 'Modifier le devis')
+            : (_isOffer ? 'Nouvelle offre' : 'Nouveau devis'),
+      ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: [

@@ -100,7 +100,8 @@ class _DevisDetailScreenState extends State<DevisDetailScreen> {
           icon: const Icon(Icons.arrow_back, color: AppColors.ink),
           onPressed: () => Navigator.of(context).pop(_changed),
         ),
-        title: Text('Détail devis', style: AppFonts.display(size: 20, weight: FontWeight.w600, color: AppColors.ink)),
+        title: Text(quote.isOffer ? 'Détail offre' : 'Détail devis',
+            style: AppFonts.display(size: 20, weight: FontWeight.w600, color: AppColors.ink)),
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),
@@ -124,7 +125,7 @@ class _DevisDetailScreenState extends State<DevisDetailScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(quote.number, style: AppFonts.mono(size: 11)),
+                    Text('${quote.kind.label} · ${quote.number}', style: AppFonts.mono(size: 11)),
                     const SizedBox(height: 4),
                     Text(quote.client.name,
                         style: AppFonts.display(size: 19, weight: FontWeight.w600, color: AppColors.navy)),

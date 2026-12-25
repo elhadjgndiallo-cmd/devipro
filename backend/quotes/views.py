@@ -39,7 +39,7 @@ class QuoteViewSet(viewsets.ModelViewSet):
         quote = self.get_object()
         if quote.status == Quote.Status.REFUSED:
             return Response(
-                {"detail": "Un devis refusé ne peut pas être transformé en facture."},
+                {"detail": "Un document refusé ne peut pas être transformé en facture."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         invoice, created = Invoice.objects.get_or_create(

@@ -167,7 +167,7 @@ class _QuoteRow extends StatelessWidget {
                 children: [
                   Text(quote.client.name, style: AppFonts.body(size: 14, weight: FontWeight.w600)),
                   const SizedBox(height: 2),
-                  Text('${quote.number} · ${_shortDate(quote.date)}', style: AppFonts.mono(size: 10.5)),
+                  Text('${quote.kind.label} ${quote.number} · ${_shortDate(quote.date)}', style: AppFonts.mono(size: 10.5)),
                 ],
               ),
             ),

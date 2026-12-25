@@ -23,7 +23,7 @@ class SplashScreen extends StatelessWidget {
               const SizedBox(height: 22),
               Text('DEVI PRO', style: AppFonts.display(size: 30, weight: FontWeight.w600, color: AppColors.paper)),
               const SizedBox(height: 8),
-              Text('DEVIS · FACTURES · PAIEMENTS',
+              Text('DEVIS · OFFRES · FACTURES',
                   style: AppFonts.mono(size: 11.5, color: AppColors.goldLight).copyWith(letterSpacing: 1.2)),
               const SizedBox(height: 40),
               SizedBox(
