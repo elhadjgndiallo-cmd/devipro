@@ -23,15 +23,21 @@ class QuoteItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = QuoteItem
-        fields = ["id", "service", "description", "quantity", "unit_price", "amount"]
+        fields = [
+            "id", "service", "label", "description", "unit",
+            "quantity", "unit_price", "amount",
+        ]
         read_only_fields = ["id"]
         extra_kwargs = {
             "service": {"required": False, "allow_null": True},
+            "label": {"required": False, "allow_blank": True},
+            "unit": {"required": False, "allow_blank": True},
+            "description": {"required": False, "allow_blank": True},
         }
 
 
 class QuoteSerializer(serializers.ModelSerializer):
-    items = QuoteItemSerializer(many=True)
+    items = QuoteItemSerializer(many=True, required=False)
     subtotal = serializers.ReadOnlyField()
     tax_amount = serializers.ReadOnlyField()
     total = serializers.ReadOnlyField()
@@ -48,12 +54,15 @@ class QuoteSerializer(serializers.ModelSerializer):
             "id", "number", "kind", "client", "client_name", "client_phone",
             "client_address", "client_email", "date", "expiration_date",
             "tax_rate", "discount", "note", "status",
+            "offer_title", "offer_sections",
             "items", "subtotal", "tax_amount", "total", "created_at",
             "invoice_id", "invoice_number",
         ]
         read_only_fields = ["id", "number", "created_at", "invoice_id", "invoice_number"]
         extra_kwargs = {
             "kind": {"required": False},
+            "offer_title": {"required": False, "allow_blank": True},
+            "note": {"required": False, "allow_blank": True},
         }
 
     def _invoice(self, obj):
@@ -77,7 +86,7 @@ class QuoteSerializer(serializers.ModelSerializer):
         return client
 
     def create(self, validated_data):
-        items_data = validated_data.pop("items")
+        items_data = validated_data.pop("items", None) or []
         user = self.context["request"].user
         try:
             company = user.company
@@ -95,6 +104,8 @@ class QuoteSerializer(serializers.ModelSerializer):
                 with transaction.atomic():
                     quote = Quote.objects.create(company=company, **validated_data)
                     for item_data in items_data:
+                        item_data.pop("id", None)
+                        item_data.pop("amount", None)
                         QuoteItem.objects.create(quote=quote, **item_data)
                     quote.refresh_from_db()
                     return quote

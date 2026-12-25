@@ -108,19 +108,38 @@ class ServiceItem {
   });
 }
 
+class OfferSection {
+  final String heading;
+  final String body;
+  const OfferSection({this.heading = '', this.body = ''});
+
+  factory OfferSection.fromJson(Map<String, dynamic> json) => OfferSection(
+        heading: json['heading']?.toString() ?? '',
+        body: json['body']?.toString() ?? '',
+      );
+
+  Map<String, String> toJson() => {'heading': heading, 'body': body};
+}
+
 class QuoteLine {
+  final String label;
   final String description;
+  final String unit;
   final double quantity;
   final double unitPrice;
 
   const QuoteLine({
+    this.label = '',
     required this.description,
+    this.unit = '',
     required this.quantity,
     required this.unitPrice,
   });
 
   factory QuoteLine.fromJson(Map<String, dynamic> json) => QuoteLine(
+        label: json['label']?.toString() ?? '',
         description: json['description']?.toString() ?? '',
+        unit: json['unit']?.toString() ?? '',
         quantity: double.tryParse('${json['quantity']}') ?? 1,
         unitPrice: double.tryParse('${json['unit_price'] ?? json['unitPrice']}') ?? 0,
       );
@@ -135,6 +154,8 @@ class Quote {
   final Client client;
   final DateTime date;
   final List<QuoteLine> items;
+  final List<OfferSection> sections;
+  final String offerTitle;
   final double taxRate;
   final double discount;
   final QuoteStatus status;
@@ -147,6 +168,8 @@ class Quote {
     required this.client,
     required this.date,
     required this.items,
+    this.sections = const [],
+    this.offerTitle = '',
     this.kind = DocKind.devis,
     this.taxRate = 18,
     this.discount = 0,
@@ -186,6 +209,15 @@ class Quote {
         }
       }
     }
+    final rawSections = json['offer_sections'];
+    final sections = <OfferSection>[];
+    if (rawSections is List) {
+      for (final item in rawSections) {
+        if (item is Map) {
+          sections.add(OfferSection.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
     final statusName = json['status']?.toString() ?? 'brouillon';
     final status = QuoteStatus.values.firstWhere(
       (s) => s.name == statusName,
@@ -210,6 +242,8 @@ class Quote {
       ),
       date: date,
       items: items,
+      sections: sections,
+      offerTitle: json['offer_title']?.toString() ?? '',
       taxRate: double.tryParse('${json['tax_rate']}') ?? 0,
       discount: double.tryParse('${json['discount']}') ?? 0,
       status: status,

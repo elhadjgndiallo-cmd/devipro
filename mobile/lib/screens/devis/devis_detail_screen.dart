@@ -4,6 +4,7 @@ import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/rich_markup.dart';
 import '../invoices/invoice_detail_screen.dart';
 import 'new_devis_screen.dart';
 import 'pdf_preview_screen.dart';
@@ -136,17 +137,57 @@ class _DevisDetailScreenState extends State<DevisDetailScreen> {
               ],
             ),
           ),
-          const SectionLabel('Articles'),
+          if (quote.isOffer && quote.offerTitle.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+              child: Text(quote.offerTitle, style: AppFonts.display(size: 16, weight: FontWeight.w700, color: AppColors.navy)),
+            ),
+          if (quote.isOffer && quote.sections.isNotEmpty) ...[
+            const SectionLabel('Contenu'),
+            ...quote.sections.map((s) => Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (s.heading.isNotEmpty)
+                        Text(s.heading, style: AppFonts.body(size: 13.5, weight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      RichMarkup.toWidget(s.body, baseSize: 12.5),
+                    ],
+                  ),
+                )),
+          ],
+          SectionLabel(quote.isOffer ? 'Formule de partenariat' : 'Articles'),
           ...quote.items.map((line) => Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(child: Text(line.description, style: AppFonts.body(size: 13))),
-                    Text('${line.quantity.toStringAsFixed(0)} × ${formatGnf(line.unitPrice)}',
-                        style: AppFonts.mono(size: 12, color: AppColors.inkSoft)),
-                  ],
-                ),
+                child: quote.isOffer
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(line.label.isEmpty ? RichMarkup.plain(line.description) : line.label,
+                              style: AppFonts.body(size: 13.5, weight: FontWeight.w700)),
+                          if (line.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            RichMarkup.toWidget(line.description, baseSize: 12),
+                          ],
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${formatGnf(line.unitPrice)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
+                              style: AppFonts.mono(size: 12, weight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(child: Text(line.description, style: AppFonts.body(size: 13))),
+                          Text('${line.quantity.toStringAsFixed(0)} × ${formatGnf(line.unitPrice)}',
+                              style: AppFonts.mono(size: 12, color: AppColors.inkSoft)),
+                        ],
+                      ),
               )),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),

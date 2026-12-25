@@ -33,6 +33,8 @@ class Quote(models.Model):
     tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("18.00"))
     discount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     note = models.TextField(blank=True)
+    offer_title = models.CharField(max_length=255, blank=True)
+    offer_sections = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -84,14 +86,16 @@ class Quote(models.Model):
 
 
 class QuoteItem(models.Model):
-    """Ligne d'un devis."""
+    """Ligne d'un devis, ou formule de partenariat d'une offre."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     quote = models.ForeignKey(Quote, on_delete=models.CASCADE, related_name="items")
     service = models.ForeignKey(
         "catalog.Service", on_delete=models.SET_NULL, null=True, blank=True
     )
-    description = models.CharField(max_length=255)
+    label = models.CharField(max_length=150, blank=True)
+    description = models.TextField(blank=True)
+    unit = models.CharField(max_length=40, blank=True)
     quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("1.00"))
     unit_price = models.DecimalField(max_digits=14, decimal_places=2)
 

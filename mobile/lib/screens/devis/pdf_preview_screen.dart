@@ -7,6 +7,7 @@ import '../../services/quote_pdf.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/company_logo.dart';
+import '../../widgets/rich_markup.dart';
 
 class PdfPreviewScreen extends StatefulWidget {
   final Quote quote;
@@ -195,24 +196,26 @@ class _DocumentBody extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(quote.client.address, style: AppFonts.mono(size: 10.5)),
               ],
-              const SizedBox(height: 16),
-              _tableHeader(),
-              ...quote.items.map(_tableRow),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (quote.taxRate > 0)
-                      Text('TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatMoney(quote.taxAmount, currency: company.currency)}',
-                          style: AppFonts.mono(size: 10.5)),
-                    const SizedBox(height: 4),
-                    Text('Total : ${formatMoney(quote.total, currency: company.currency)}',
-                        style: AppFonts.display(size: 16, weight: FontWeight.w700, color: brand)),
-                  ],
+              if (quote.isOffer && !isInvoice) ..._offerBody() else ...[
+                const SizedBox(height: 16),
+                _tableHeader(),
+                ...quote.items.map(_tableRow),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (quote.taxRate > 0)
+                        Text('TVA (${quote.taxRate.toStringAsFixed(0)}%) : ${formatMoney(quote.taxAmount, currency: company.currency)}',
+                            style: AppFonts.mono(size: 10.5)),
+                      const SizedBox(height: 4),
+                      Text('Total : ${formatMoney(quote.total, currency: company.currency)}',
+                          style: AppFonts.display(size: 16, weight: FontWeight.w700, color: brand)),
+                    ],
+                  ),
                 ),
-              ),
+              ],
               if (paid) ...[
                 const SizedBox(height: 16),
                 Center(child: SealStamp(text: 'PAYÉ', size: 56)),
@@ -237,6 +240,88 @@ class _DocumentBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  List<Widget> _offerBody() {
+    return [
+      if (quote.offerTitle.trim().isNotEmpty) ...[
+        const SizedBox(height: 14),
+        Center(
+          child: Text(
+            quote.offerTitle.trim(),
+            textAlign: TextAlign.center,
+            style: AppFonts.display(size: 14, weight: FontWeight.w700, color: brand),
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      for (final section in quote.sections) ...[
+        if (section.heading.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4, top: 6),
+            child: Text(
+              section.heading.trim(),
+              style: AppFonts.body(size: 12.5, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
+        RichMarkup.toWidget(section.body, baseSize: 11.5),
+        const SizedBox(height: 8),
+      ],
+      if (quote.items.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
+          child: Text(
+            'Formule de partenariat proposée',
+            style: AppFonts.body(size: 12.5, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline),
+          ),
+        ),
+        Table(
+          border: TableBorder.all(color: AppColors.line, width: 0.8),
+          columnWidths: const {
+            0: FlexColumnWidth(2.2),
+            1: FlexColumnWidth(4),
+            2: FlexColumnWidth(2),
+          },
+          children: [
+            TableRow(
+              decoration: BoxDecoration(color: accent),
+              children: [
+                _th('Type de licence'),
+                _th('Description'),
+                _th('Prix'),
+              ],
+            ),
+            for (final line in quote.items)
+              TableRow(children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(line.label.isEmpty ? RichMarkup.plain(line.description) : line.label,
+                      style: AppFonts.body(size: 11, weight: FontWeight.w700)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: RichMarkup.toWidget(line.description, baseSize: 10.5),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    '${formatMoney(line.unitPrice, currency: company.currency)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
+                    textAlign: TextAlign.right,
+                    style: AppFonts.mono(size: 10.5, weight: FontWeight.w600),
+                  ),
+                ),
+              ]),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  Widget _th(String label) {
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Text(label, style: AppFonts.mono(size: 9.5, weight: FontWeight.w700, color: Colors.white)),
     );
   }
 

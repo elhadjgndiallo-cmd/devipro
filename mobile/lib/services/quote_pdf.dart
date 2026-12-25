@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/rich_markup.dart';
 
 class QuotePdf {
   QuotePdf._();
@@ -53,6 +54,30 @@ class QuotePdf {
     final number = isInvoice ? (invoiceNumber ?? quote.number) : quote.number;
     final doc = pw.Document();
     final shape = company.docShape;
+
+    if (quote.isOffer && !isInvoice) {
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.fromLTRB(36, 28, 36, 36),
+          header: (ctx) => pw.Column(children: [
+            _header(shape, brand, accent, company, logo, title, number),
+            pw.SizedBox(height: 10),
+          ]),
+          footer: (ctx) => pw.Text(
+            [
+              if (company.address.isNotEmpty) company.address,
+              if (company.phone.isNotEmpty) company.phone,
+              if (company.email.isNotEmpty) company.email,
+              if (company.rccmNif.isNotEmpty) company.rccmNif,
+            ].join('  |  '),
+            style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+          ),
+          build: (ctx) => _offerPages(quote, company, brand, accent),
+        ),
+      );
+      return doc.save();
+    }
 
     doc.addPage(
       pw.Page(
@@ -129,6 +154,96 @@ class QuotePdf {
       ),
     );
     return doc.save();
+  }
+
+  static List<pw.Widget> _offerPages(Quote quote, CompanyProfile company, PdfColor brand, PdfColor accent) {
+    final widgets = <pw.Widget>[
+      pw.Text(quote.clientLabel(english: company.language == 'en'), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+      pw.SizedBox(height: 2),
+      pw.Text(quote.client.name, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 12),
+      if (quote.offerTitle.trim().isNotEmpty)
+        pw.Center(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 14),
+            child: pw.Text(
+              quote.offerTitle.trim(),
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: brand),
+            ),
+          ),
+        ),
+    ];
+    for (final section in quote.sections) {
+      if (section.heading.trim().isNotEmpty) {
+        widgets.add(pw.Text(
+          section.heading.trim(),
+          style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline),
+        ));
+        widgets.add(pw.SizedBox(height: 4));
+      }
+      widgets.addAll(RichMarkup.toPdf(section.body));
+      widgets.add(pw.SizedBox(height: 10));
+    }
+    if (quote.items.isNotEmpty) {
+      widgets.add(pw.Text(
+        'Formule de partenariat proposée',
+        style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline),
+      ));
+      widgets.add(pw.SizedBox(height: 6));
+      widgets.add(
+        pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.6),
+          columnWidths: {
+            0: const pw.FlexColumnWidth(2.2),
+            1: const pw.FlexColumnWidth(4.2),
+            2: const pw.FlexColumnWidth(2.2),
+          },
+          children: [
+            pw.TableRow(
+              decoration: pw.BoxDecoration(color: accent),
+              children: [
+                _cell('Type de licence', header: true),
+                _cell('Description', header: true),
+                _cell('Prix', header: true, align: pw.TextAlign.right),
+              ],
+            ),
+            for (final line in quote.items)
+              pw.TableRow(children: [
+                _cell(line.label.isEmpty ? RichMarkup.plain(line.description) : line.label, bold: true),
+                pw.Padding(
+                  padding: const pw.EdgeInsets.all(6),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: RichMarkup.toPdf(line.description, baseSize: 9),
+                  ),
+                ),
+                _cell(
+                  '${formatMoney(line.unitPrice, currency: company.currency)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
+                  align: pw.TextAlign.right,
+                  bold: true,
+                ),
+              ]),
+          ],
+        ),
+      );
+    }
+    return widgets;
+  }
+
+  static pw.Widget _cell(String text, {bool header = false, bool bold = false, pw.TextAlign align = pw.TextAlign.left}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.all(6),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(
+          fontSize: header ? 8 : 9,
+          fontWeight: header || bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          color: header ? PdfColors.white : PdfColors.grey900,
+        ),
+      ),
+    );
   }
 
   static pw.Widget _header(

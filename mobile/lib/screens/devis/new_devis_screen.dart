@@ -4,6 +4,8 @@ import '../../models/models.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/rich_markup.dart';
+import '../../widgets/rich_text_editor.dart';
 import '../clients/clients_screen.dart';
 import '../invoices/invoice_detail_screen.dart';
 import 'pdf_preview_screen.dart';
@@ -22,6 +24,8 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   final List<QuoteLine> _lines = [];
   final _discountCtrl = TextEditingController(text: '0');
   final _taxRateCtrl = TextEditingController(text: '18');
+  final _offerTitleCtrl = TextEditingController();
+  final List<_SectionCtrls> _sections = [];
   bool _applyVat = false;
   bool _saving = false;
   List<Client> _clients = [];
@@ -50,6 +54,13 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
       _discountCtrl.text = q.discount == 0 ? '0' : q.discount.toString();
       _applyVat = q.taxRate > 0;
       _taxRateCtrl.text = q.taxRate > 0 ? q.taxRate.toString() : '18';
+      _offerTitleCtrl.text = q.offerTitle;
+      for (final s in q.sections) {
+        _sections.add(_SectionCtrls(heading: s.heading, body: s.body));
+      }
+    }
+    if (_isOffer && _sections.isEmpty) {
+      _sections.add(_SectionCtrls(heading: 'Objectif de l’offre'));
     }
     _loadClients();
   }
@@ -93,19 +104,27 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   }
 
   Future<void> _addLine([QuoteLine? initial, int? index]) async {
-    final line = await showModalBottomSheet<QuoteLine>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _AddArticleSheet(initial: initial),
-    );
+    final QuoteLine? line;
+    if (_isOffer) {
+      line = await Navigator.of(context).push<QuoteLine>(
+        MaterialPageRoute(builder: (_) => _FormulaEditScreen(initial: initial), fullscreenDialog: true),
+      );
+    } else {
+      line = await showModalBottomSheet<QuoteLine>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.paper,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (_) => _AddArticleSheet(initial: initial),
+      );
+    }
     if (line == null) return;
+    final saved = line;
     setState(() {
       if (index != null) {
-        _lines[index] = line;
+        _lines[index] = saved;
       } else {
-        _lines.add(line);
+        _lines.add(saved);
       }
     });
   }
@@ -118,6 +137,11 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
       client: _client!,
       date: widget.existing?.date ?? DateTime.now(),
       items: List.of(_lines),
+      sections: _sections
+          .map((s) => OfferSection(heading: s.heading.text.trim(), body: s.body.text.trim()))
+          .where((s) => s.heading.isNotEmpty || s.body.isNotEmpty)
+          .toList(),
+      offerTitle: _offerTitleCtrl.text.trim(),
       taxRate: _taxRate,
       discount: _discount,
       status: widget.existing?.status ?? QuoteStatus.brouillon,
@@ -129,7 +153,17 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
       _snack('Veuillez sélectionner un client.');
       return false;
     }
-    if (_lines.isEmpty) {
+    if (_isOffer) {
+      if (_offerTitleCtrl.text.trim().isEmpty) {
+        _snack('Indiquez le titre de l’offre.');
+        return false;
+      }
+      final hasText = _sections.any((s) => s.body.text.trim().isNotEmpty || s.heading.text.trim().isNotEmpty);
+      if (!hasText && _lines.isEmpty) {
+        _snack('Ajoutez une section ou une formule de partenariat.');
+        return false;
+      }
+    } else if (_lines.isEmpty) {
       _snack('Ajoutez au moins un article.');
       return false;
     }
@@ -144,11 +178,18 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
     return {
       'client': _client!.id,
       'kind': _kind.apiValue,
-      'tax_rate': _taxRate.toStringAsFixed(2),
-      'discount': _discount.toStringAsFixed(2),
+      'offer_title': _offerTitleCtrl.text.trim(),
+      'offer_sections': _sections
+          .map((s) => {'heading': s.heading.text.trim(), 'body': s.body.text.trim()})
+          .where((s) => (s['heading'] ?? '').isNotEmpty || (s['body'] ?? '').isNotEmpty)
+          .toList(),
+      'tax_rate': _isOffer ? '0.00' : _taxRate.toStringAsFixed(2),
+      'discount': _isOffer ? '0.00' : _discount.toStringAsFixed(2),
       'items': _lines
           .map((l) => {
+                'label': l.label,
                 'description': l.description,
+                'unit': l.unit,
                 'quantity': l.quantity.toString(),
                 'unit_price': l.unitPrice.toString(),
               })
@@ -229,6 +270,10 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   void dispose() {
     _discountCtrl.dispose();
     _taxRateCtrl.dispose();
+    _offerTitleCtrl.dispose();
+    for (final s in _sections) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -268,12 +313,25 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (_isOffer) ...[
+                  Text('TITRE DE L’OFFRE',
+                      style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _offerTitleCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLines: 2,
+                    decoration: const InputDecoration(hintText: 'OFFRE DE SOLUTION DE GESTION SCOLAIRE'),
+                  ),
+                ],
               ],
             ),
           ),
-          const SectionLabel('Articles'),
+          if (_isOffer) ..._offerSections(),
+          SectionLabel(_isOffer ? 'Formule de partenariat proposée' : 'Articles'),
           ..._lines.asMap().entries.map((e) => _LineCard(
                 line: e.value,
+                offer: _isOffer,
                 onEdit: () => _addLine(e.value, e.key),
                 onRemove: () => setState(() => _lines.removeAt(e.key)),
               )),
@@ -289,72 +347,77 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
                   border: Border.all(color: AppColors.gold, width: 1.5),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Text('+ Ajouter un article',
+                child: Text(_isOffer ? '+ Ajouter une proposition' : '+ Ajouter un article',
                     style: AppFonts.body(size: 13, weight: FontWeight.w600, color: AppColors.gold)),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Appliquer la TVA', style: AppFonts.body(size: 14, weight: FontWeight.w600)),
-                  subtitle: Text('Optionnel — vous choisissez le pourcentage',
-                      style: AppFonts.body(size: 11.5, color: AppColors.inkSoft)),
-                  activeColor: AppColors.gold,
-                  value: _applyVat,
-                  onChanged: (v) => setState(() => _applyVat = v),
-                ),
-                if (_applyVat) ...[
-                  Text('TAUX DE TVA (%)',
-                      style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+          if (!_isOffer)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Appliquer la TVA', style: AppFonts.body(size: 14, weight: FontWeight.w600)),
+                    subtitle: Text('Optionnel — vous choisissez le pourcentage',
+                        style: AppFonts.body(size: 11.5, color: AppColors.inkSoft)),
+                    activeColor: AppColors.gold,
+                    value: _applyVat,
+                    onChanged: (v) => setState(() => _applyVat = v),
+                  ),
+                  if (_applyVat) ...[
+                    Text('TAUX DE TVA (%)',
+                        style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _taxRateCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(hintText: '18'),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Text('REMISE', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
                   const SizedBox(height: 6),
                   TextField(
-                    controller: _taxRateCtrl,
+                    controller: _discountCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(hintText: '18'),
+                    decoration: const InputDecoration(hintText: '0'),
                     onChanged: (_) => setState(() {}),
                   ),
-                  const SizedBox(height: 12),
                 ],
-                Text('REMISE', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _discountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(hintText: '0'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ],
+              ),
             ),
-          ),
-          Container(
-            margin: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(AppRadius.lg)),
-            child: Column(
-              children: [
-                _totalRow('Sous-total', formatGnf(_subtotal)),
-                if (_applyVat) _totalRow('TVA (${_taxRate.toStringAsFixed(0)}%)', formatGnf(_tax)),
-                _totalRow('Remise', '− ${formatGnf(_discount)}'),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Divider(color: Color(0x33FDFBF6), height: 1),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total', style: AppFonts.display(size: 16, weight: FontWeight.w700, color: AppColors.paper)),
-                    Text(formatGnf(_total),
-                        style: AppFonts.display(size: 16, weight: FontWeight.w700, color: AppColors.paper)),
+          if (_lines.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(AppRadius.lg)),
+              child: Column(
+                children: [
+                  if (!_isOffer) ...[
+                    _totalRow('Sous-total', formatGnf(_subtotal)),
+                    if (_applyVat) _totalRow('TVA (${_taxRate.toStringAsFixed(0)}%)', formatGnf(_tax)),
+                    _totalRow('Remise', '− ${formatGnf(_discount)}'),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(color: Color(0x33FDFBF6), height: 1),
+                    ),
                   ],
-                ),
-              ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(_isOffer ? 'Total formules' : 'Total',
+                          style: AppFonts.display(size: 16, weight: FontWeight.w700, color: AppColors.paper)),
+                      Text(formatGnf(_total),
+                          style: AppFonts.display(size: 16, weight: FontWeight.w700, color: AppColors.paper)),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -370,7 +433,7 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
                         width: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isEdit ? 'Enregistrer' : 'Enregistrer le devis'),
+                    : Text(_isEdit ? 'Enregistrer' : (_isOffer ? 'Enregistrer l’offre' : 'Enregistrer le devis')),
               ),
             ),
             const SizedBox(width: 10),
@@ -384,6 +447,69 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _offerSections() {
+    return [
+      const SectionLabel('Contenu de l’offre'),
+      ..._sections.asMap().entries.map((e) {
+        final i = e.key;
+        final s = e.value;
+        return Container(
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.paper,
+            border: Border.all(color: AppColors.line),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: s.heading,
+                      decoration: const InputDecoration(hintText: 'Titre de la section (ex. Objectif de l’offre)'),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Supprimer la section',
+                    onPressed: () {
+                      setState(() {
+                        s.dispose();
+                        _sections.removeAt(i);
+                      });
+                    },
+                    icon: const Icon(Icons.close, size: 18, color: AppColors.inkSoft),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              RichTextEditor(controller: s.body, hint: 'Texte long : gras, italique, couleur, taille…', minLines: 4),
+            ],
+          ),
+        );
+      }),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+        child: InkWell(
+          onTap: () => setState(() => _sections.add(_SectionCtrls())),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.navy, width: 1.2),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Text('+ Ajouter une section',
+                style: AppFonts.body(size: 13, weight: FontWeight.w600, color: AppColors.navy)),
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _totalRow(String label, String value) {
@@ -400,12 +526,26 @@ class _NewDevisScreenState extends State<NewDevisScreen> {
   }
 }
 
+class _SectionCtrls {
+  final TextEditingController heading;
+  final TextEditingController body;
+  _SectionCtrls({String heading = '', String body = ''})
+      : heading = TextEditingController(text: heading),
+        body = TextEditingController(text: body);
+
+  void dispose() {
+    heading.dispose();
+    body.dispose();
+  }
+}
+
 class _LineCard extends StatelessWidget {
   final QuoteLine line;
+  final bool offer;
   final VoidCallback onRemove;
   final VoidCallback onEdit;
 
-  const _LineCard({required this.line, required this.onRemove, required this.onEdit});
+  const _LineCard({required this.line, required this.onRemove, required this.onEdit, this.offer = false});
 
   @override
   Widget build(BuildContext context) {
@@ -425,18 +565,37 @@ class _LineCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(child: Text(line.description, style: AppFonts.body(size: 13.5, weight: FontWeight.w600))),
+                Expanded(
+                  child: Text(
+                    offer && line.label.isNotEmpty ? line.label : RichMarkup.plain(line.description),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.body(size: 13.5, weight: FontWeight.w600),
+                  ),
+                ),
                 InkWell(onTap: onRemove, child: const Icon(Icons.close, size: 16, color: AppColors.inkSoft)),
               ],
             ),
             const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('${line.quantity.toStringAsFixed(0)} × ${formatGnf(line.unitPrice)}', style: AppFonts.mono(size: 11)),
-                Text(formatGnf(line.amount), style: AppFonts.mono(size: 11)),
-              ],
-            ),
+            if (offer) ...[
+              if (line.description.trim().isNotEmpty)
+                RichMarkup.toWidget(line.description, baseSize: 11.5, color: AppColors.inkSoft),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${formatGnf(line.unitPrice)}${line.unit.isEmpty ? '' : ' ${line.unit}'}',
+                  style: AppFonts.mono(size: 12, weight: FontWeight.w600),
+                ),
+              ),
+            ] else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('${line.quantity.toStringAsFixed(0)} × ${formatGnf(line.unitPrice)}', style: AppFonts.mono(size: 11)),
+                  Text(formatGnf(line.amount), style: AppFonts.mono(size: 11)),
+                ],
+              ),
           ],
         ),
       ),
@@ -507,6 +666,8 @@ class _AddArticleSheetState extends State<_AddArticleSheet> {
             TextFormField(
               controller: _descCtrl,
               textCapitalization: TextCapitalization.sentences,
+              minLines: 2,
+              maxLines: 8,
               decoration: const InputDecoration(hintText: 'Ex. Installation électrique'),
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Champ requis' : null,
             ),
@@ -558,6 +719,128 @@ class _AddArticleSheetState extends State<_AddArticleSheet> {
             ElevatedButton(onPressed: _save, child: Text(widget.initial == null ? 'Ajouter' : 'Mettre à jour')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _FormulaEditScreen extends StatefulWidget {
+  final QuoteLine? initial;
+  const _FormulaEditScreen({this.initial});
+
+  @override
+  State<_FormulaEditScreen> createState() => _FormulaEditScreenState();
+}
+
+class _FormulaEditScreenState extends State<_FormulaEditScreen> {
+  late final TextEditingController _labelCtrl;
+  late final TextEditingController _descCtrl;
+  late final TextEditingController _priceCtrl;
+  late final TextEditingController _unitCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final i = widget.initial;
+    _labelCtrl = TextEditingController(text: i?.label ?? '');
+    _descCtrl = TextEditingController(text: i?.description ?? '');
+    _priceCtrl = TextEditingController(text: i == null || i.unitPrice == 0 ? '' : i.unitPrice.toString());
+    _unitCtrl = TextEditingController(text: i?.unit ?? '/ An');
+  }
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    _descCtrl.dispose();
+    _priceCtrl.dispose();
+    _unitCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_labelCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Indiquez le type de licence.')));
+      return;
+    }
+    final price = double.tryParse(_priceCtrl.text.replaceAll(' ', '').replaceAll(',', '.'));
+    if (price == null || price < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Prix invalide.')));
+      return;
+    }
+    Navigator.pop(
+      context,
+      QuoteLine(
+        label: _labelCtrl.text.trim(),
+        description: _descCtrl.text.trim(),
+        unit: _unitCtrl.text.trim(),
+        quantity: 1,
+        unitPrice: price,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: DpTopBar(title: widget.initial == null ? 'Nouvelle proposition' : 'Modifier la proposition'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          Text('TYPE DE LICENCE', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _labelCtrl,
+            decoration: const InputDecoration(hintText: 'Ex. Licence Premium'),
+          ),
+          const SizedBox(height: 14),
+          Text('DESCRIPTION', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+          const SizedBox(height: 6),
+          RichTextEditor(
+            controller: _descCtrl,
+            hint: 'Hébergement, maintenance, support… (texte long, gras, couleur…)',
+            minLines: 6,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('PRIX', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _priceCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(hintText: '2500000'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('UNITÉ', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _unitCtrl,
+                      decoration: const InputDecoration(hintText: '/ An'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          ElevatedButton(
+            onPressed: _save,
+            child: Text(widget.initial == null ? 'Ajouter la proposition' : 'Mettre à jour'),
+          ),
+        ],
       ),
     );
   }
