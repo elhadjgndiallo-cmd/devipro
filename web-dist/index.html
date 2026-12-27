@@ -4,7 +4,7 @@
   <base href="/">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta content="IE=edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="DEVI PRO — devis, factures et paiements.">
   <meta name="theme-color" content="#1B2A4A">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,9 +15,10 @@
   <meta name="apple-mobile-web-app-title" content="DEVI PRO">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="main.dart.js" as="script">
 
   <title>DEVI PRO</title>
-  <link rel="manifest" href="manifest.json">
   <style>
     html, body {
       margin: 0;
@@ -103,24 +104,22 @@
       var boot = document.getElementById('boot');
       if (boot) boot.remove();
     }
-    window.addEventListener('flutter-first-frame', hideBoot);
+    window.addEventListener('flutter-first-frame', function () {
+      hideBoot();
+      if (navigator.serviceWorker) {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      }
+    });
     setTimeout(function () {
       if (document.querySelector('flutter-view')) hideBoot();
-    }, 8000);
+    }, 4000);
+    fetch('api/health/', { cache: 'no-store' }).catch(function () {});
   </script>
+  <script src="flutter_bootstrap.js" async></script>
   <script>
     (function () {
       var KEY = 'devipro_build';
       var checking = false;
-
-      function loadBootstrap(build) {
-        if (document.getElementById('devi-bootstrap')) return;
-        var s = document.createElement('script');
-        s.id = 'devi-bootstrap';
-        s.async = true;
-        s.src = 'flutter_bootstrap.js?v=' + encodeURIComponent(build || '1');
-        document.body.appendChild(s);
-      }
 
       function clearAndReload() {
         var go = function () { window.location.reload(); };
@@ -138,47 +137,32 @@
         Promise.all(tasks).then(go).catch(go);
       }
 
-      function applyBuild(id, allowReload) {
-        if (!id) {
-          loadBootstrap('1');
-          return;
-        }
-        var prev = localStorage.getItem(KEY);
-        if (allowReload && prev && prev !== id) {
-          localStorage.setItem(KEY, id);
-          clearAndReload();
-          return;
-        }
-        if (prev !== id) localStorage.setItem(KEY, id);
-        loadBootstrap(id);
-      }
-
-      function check(allowReload) {
+      function check() {
         if (checking) return;
         checking = true;
         fetch('update.json?t=' + Date.now(), { cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (data) {
             var id = data && data.build ? String(data.build) : '';
-            applyBuild(id, allowReload !== false);
+            if (!id) return;
+            var prev = localStorage.getItem(KEY);
+            if (prev && prev !== id) {
+              localStorage.setItem(KEY, id);
+              clearAndReload();
+              return;
+            }
+            if (prev !== id) localStorage.setItem(KEY, id);
           })
-          .catch(function () { loadBootstrap(localStorage.getItem(KEY) || '1'); })
+          .catch(function () {})
           .finally(function () { checking = false; });
       }
 
-      check(false);
-      setInterval(function () { check(true); }, 20000);
+      check();
+      setInterval(check, 60000);
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) check(true);
+        if (!document.hidden) check();
       });
-      window.addEventListener('focus', function () { check(true); });
-      if (navigator.serviceWorker) {
-        navigator.serviceWorker.addEventListener('controllerchange', function () {
-          window.location.reload();
-        });
-      }
     })();
   </script>
 </body>
 </html>
-

@@ -86,15 +86,20 @@ class Company(models.Model):
         ).update(status=cls.Status.SUSPENDED)
 
     def expire_if_needed(self):
-        """Passe le compte en suspendu si la date de fin est depassee."""
+        """Passe le compte en suspendu dès que la date de fin est dépassée."""
         user = getattr(self, "user", None)
         if user is not None and (user.is_staff or user.is_superuser):
-            return
-        if not self.active_until:
-            return
-        if self.active_until < timezone.localdate() and self.status == self.Status.ACTIVE:
+            return False
+        until = self.active_until
+        if not until:
+            return False
+        if hasattr(until, "date"):
+            until = until.date()
+        if until < timezone.localdate() and self.status != self.Status.SUSPENDED:
             self.status = self.Status.SUSPENDED
             self.save(update_fields=["status"])
+            return True
+        return False
 
     def is_usable(self):
         self.expire_if_needed()

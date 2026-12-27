@@ -19,12 +19,16 @@ class ApiService {
     defaultValue: 'http://10.0.2.2:8000/api',
   );
 
-  String _runtimeUrl = '';
+  static const String _webDefaultUrl = 'https://devipro.dademayoh.com/api';
+
+  String _runtimeUrl = kIsWeb ? _webDefaultUrl : '';
   final _storage = const FlutterSecureStorage();
   bool isStaff = false;
   String companyStatus = '';
   String? activeUntil;
   Map<String, dynamic>? lastMe;
+  VoidCallback? onAccessRevoked;
+  bool _accessRevokePosted = false;
 
   bool get canUseApp => isStaff || companyStatus == 'active';
   bool get isCompanyPending => companyStatus == 'pending';
@@ -35,10 +39,11 @@ class ApiService {
   }
 
   /// Sur le web, lit `/config.json` (modifiable sur o2switch sans recompiler).
+  /// Ne bloque pas le premier écran : l’URL de prod est déjà en fallback.
   Future<void> loadConfig() async {
     if (!kIsWeb) return;
     try {
-      final res = await http.get(Uri.base.resolve('config.json'));
+      final res = await http.get(Uri.base.resolve('config.json')).timeout(const Duration(seconds: 2));
       if (res.statusCode != 200) return;
       final data = jsonDecode(res.body);
       final url = data is Map ? (data['apiUrl']?.toString().trim() ?? '') : '';
@@ -127,6 +132,7 @@ class ApiService {
     companyStatus = '';
     activeUntil = null;
     lastMe = null;
+    _accessRevokePosted = false;
     final lang = await _storage.read(key: 'app_language');
     final cur = await _storage.read(key: 'app_currency');
     await _storage.deleteAll();
@@ -160,6 +166,7 @@ class ApiService {
     } else if (data.containsKey('active_until')) {
       activeUntil = null;
     }
+    if (canUseApp) _accessRevokePosted = false;
   }
 
   // ---------------- Generic helpers ----------------
@@ -203,7 +210,26 @@ class ApiService {
       if (res.body.isEmpty) return null;
       return jsonDecode(res.body);
     }
-    throw ApiException(_formatApiError(res.body, 'Erreur API (${res.statusCode})'));
+    final msg = _formatApiError(res.body, 'Erreur API (${res.statusCode})');
+    if (res.statusCode == 403 && _looksLikeAccountBlocked(msg)) {
+      if (companyStatus != 'pending') companyStatus = 'suspended';
+      _notifyAccessRevoked();
+    }
+    throw ApiException(msg);
+  }
+
+  bool _looksLikeAccountBlocked(String msg) {
+    final m = msg.toLowerCase();
+    return m.contains('expir') ||
+        m.contains('activ') ||
+        m.contains('suspend') ||
+        m.contains('attente');
+  }
+
+  void _notifyAccessRevoked() {
+    if (isStaff || _accessRevokePosted) return;
+    _accessRevokePosted = true;
+    onAccessRevoked?.call();
   }
 
   String _formatApiError(String body, String fallback) {

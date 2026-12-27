@@ -22,7 +22,8 @@ class IsCompanyActive(BasePermission):
             self.message = "Aucune entreprise n'est associée à ce compte."
             return False
         company.expire_if_needed()
-        if company.status == company.Status.ACTIVE:
+        company.refresh_from_db(fields=["status", "active_until"])
+        if company.is_usable():
             return True
         if company.status == company.Status.PENDING:
             self.message = (

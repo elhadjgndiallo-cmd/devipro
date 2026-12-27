@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
+import '../screens/auth/access_blocked_screen.dart';
 import '../services/api_service.dart';
 import '../services/app_settings.dart';
 import '../screens/admin/admin_stats_screen.dart';
@@ -27,9 +30,44 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _index = 0;
   int _dataTick = 0;
+  final Set<int> _opened = {0};
+  Timer? _accessTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _ensureAccess();
+    _accessTimer = Timer.periodic(const Duration(minutes: 2), (_) => _ensureAccess());
+  }
+
+  @override
+  void dispose() {
+    _accessTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _ensureAccess();
+  }
+
+  Future<void> _ensureAccess() async {
+    if (widget.admin || ApiService.instance.isStaff) return;
+    try {
+      await ApiService.instance.me();
+    } catch (_) {}
+    if (!mounted) return;
+    if (ApiService.instance.canUseApp) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AccessBlockedScreen()),
+      (_) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,13 +83,16 @@ class _AppShellState extends State<AppShell> {
       builder: (context, _) {
     final screens = [
       DashboardScreen(key: ValueKey('dash-$_dataTick'), onNavigateToTab: _goTo),
-      DevisListScreen(key: ValueKey('quotes-$_dataTick')),
-      const ClientsScreen(),
-      ProfilScreen(onEnterAdmin: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AppShell(admin: true)),
-        );
-      }),
+      if (_opened.contains(1)) DevisListScreen(key: ValueKey('quotes-$_dataTick')) else const SizedBox.shrink(),
+      if (_opened.contains(2)) const ClientsScreen() else const SizedBox.shrink(),
+      if (_opened.contains(3))
+        ProfilScreen(onEnterAdmin: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AppShell(admin: true)),
+          );
+        })
+      else
+        const SizedBox.shrink(),
     ];
 
     final showFab = _index == 0 || _index == 1;
@@ -82,9 +123,9 @@ class _AppShellState extends State<AppShell> {
   Widget _buildAdmin() {
     final screens = [
       AdminDashboardScreen(onExit: _exitAdmin),
-      const AdminUsersScreen(),
-      const AdminStatsScreen(),
-      const AdminSupportScreen(),
+      if (_opened.contains(1)) const AdminUsersScreen() else const SizedBox.shrink(),
+      if (_opened.contains(2)) const AdminStatsScreen() else const SizedBox.shrink(),
+      if (_opened.contains(3)) const AdminSupportScreen() else const SizedBox.shrink(),
     ];
 
     return Scaffold(
@@ -93,7 +134,10 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  void _goTo(int i) => setState(() => _index = i);
+  void _goTo(int i) => setState(() {
+        _opened.add(i);
+        _index = i;
+      });
 
   void _exitAdmin() => Navigator.of(context).pop();
 

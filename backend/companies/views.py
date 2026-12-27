@@ -52,7 +52,8 @@ class CompanyViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get", "patch", "put", "post"])
     def me(self, request):
-        company = Company.objects.get(user=request.user)
+        company = Company.objects.select_related("user").get(user=request.user)
+        company.expire_if_needed()
         if request.method == "GET":
             return Response(self.get_serializer(company).data)
         serializer = self.get_serializer(company, data=request.data, partial=True)
