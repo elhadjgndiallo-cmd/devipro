@@ -16,6 +16,14 @@ List<_NavItem> get _userItems => [
   _NavItem(Icons.person_rounded, S.t('navProfile')),
 ];
 
+List<_NavItem> get _merchantItems => [
+  _NavItem(Icons.home_rounded, S.t('navHome')),
+  _NavItem(Icons.inventory_2_rounded, S.t('navStock')),
+  _NavItem(Icons.point_of_sale_rounded, S.t('navCash')),
+  _NavItem(Icons.bar_chart_rounded, S.t('navReports')),
+  _NavItem(Icons.person_rounded, S.t('navProfile')),
+];
+
 const _adminItems = [
   _NavItem(Icons.home_rounded, 'TABLEAU'),
   _NavItem(Icons.apartment_rounded, 'ENTREPRISES'),
@@ -29,12 +37,19 @@ class DpBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final bool admin;
+  final bool merchant;
 
-  const DpBottomNav({super.key, required this.currentIndex, required this.onTap, this.admin = false});
+  const DpBottomNav({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    this.admin = false,
+    this.merchant = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final items = admin ? _adminItems : _userItems;
+    final items = admin ? _adminItems : (merchant ? _merchantItems : _userItems);
     final activeColor = admin ? AppColors.terracotta : AppColors.navy;
 
     return SafeArea(

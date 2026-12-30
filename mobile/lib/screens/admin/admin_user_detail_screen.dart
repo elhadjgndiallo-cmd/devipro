@@ -114,6 +114,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
             ),
           ),
           _row('Statut du compte', StatusBadge.company(_status)),
+          _rowText('Profil', c.profileKindLabel),
           _rowText('Inscrit le', '${c.joinedAt.day}/${c.joinedAt.month}/${c.joinedAt.year}'),
           _rowText('Dernière connexion', "Aujourd'hui", last: true),
           Padding(

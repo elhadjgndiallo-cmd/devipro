@@ -13,16 +13,17 @@ class UserSerializer(serializers.ModelSerializer):
     active_until = serializers.SerializerMethodField()
     language = serializers.SerializerMethodField()
     currency = serializers.SerializerMethodField()
+    profile_kind = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id", "email", "username", "phone", "is_staff", "date_joined",
-            "company_status", "active_until", "language", "currency",
+            "company_status", "active_until", "language", "currency", "profile_kind",
         ]
         read_only_fields = [
             "id", "is_staff", "date_joined", "company_status", "active_until",
-            "language", "currency",
+            "language", "currency", "profile_kind",
         ]
 
     def _company(self, obj):
@@ -51,17 +52,24 @@ class UserSerializer(serializers.ModelSerializer):
         company = self._company(obj)
         return company.currency if company is not None else "GNF"
 
+    def get_profile_kind(self, obj):
+        company = self._company(obj)
+        return company.profile_kind if company is not None else "prestataire"
+
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, validators=[validate_password])
     company_name = serializers.CharField(write_only=True)
+    profile_kind = serializers.ChoiceField(
+        choices=["prestataire", "commercant"], write_only=True, default="prestataire"
+    )
     # L'app envoie le nom complet (ex: "Mamadou Diallo") : ce n'est pas
     # un username Django (espaces interdits). On le traite comme un nom affiché.
     username = serializers.CharField(max_length=150)
 
     class Meta:
         model = User
-        fields = ["id", "email", "username", "phone", "password", "company_name"]
+        fields = ["id", "email", "username", "phone", "password", "company_name", "profile_kind"]
         extra_kwargs = {
             "username": {"validators": []},
         }
@@ -78,6 +86,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         full_name = validated_data.pop("username").strip()
         company_name = validated_data.pop("company_name")
+        profile_kind = validated_data.pop("profile_kind", "prestataire")
         password = validated_data.pop("password")
         parts = full_name.split(None, 1)
 
@@ -97,6 +106,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             user=user,
             company_name=company_name,
             status=Company.Status.PENDING,
+            profile_kind=profile_kind,
         )
         return user
 
@@ -118,9 +128,11 @@ class DeviProTokenObtainPairSerializer(TokenObtainPairSerializer):
             )
             data["language"] = company.language
             data["currency"] = company.currency
+            data["profile_kind"] = company.profile_kind
         else:
             data["company_status"] = None
             data["active_until"] = None
             data["language"] = "fr"
             data["currency"] = "GNF"
+            data["profile_kind"] = "prestataire"
         return data

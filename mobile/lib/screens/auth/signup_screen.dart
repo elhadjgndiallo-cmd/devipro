@@ -23,6 +23,7 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _obscure = true;
   bool _loading = false;
   String? _error;
+  String? _profileKind;
 
   /// Politique de mot de passe minimale (alignée avec les validators Django) :
   /// au moins 8 caractères, une lettre et un chiffre.
@@ -36,6 +37,10 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Future<void> _submit() async {
+    if (_profileKind == null) {
+      setState(() => _error = 'Choisissez Prestataire ou Commerçant.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
@@ -48,6 +53,7 @@ class _SignupScreenState extends State<SignupScreen> {
         phone: _phoneCtrl.text.trim(),
         password: _passwordCtrl.text,
         companyName: _companyCtrl.text.trim(),
+        profileKind: _profileKind!,
       );
       AppSettings.instance.applyFromMap(ApiService.instance.lastMe);
       if (!mounted) return;
@@ -85,6 +91,26 @@ class _SignupScreenState extends State<SignupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text('VOTRE MÉTIER', style: AppFonts.mono(size: 10.5, weight: FontWeight.w600).copyWith(letterSpacing: 1)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _kindCard(
+                      value: 'prestataire',
+                      title: 'Prestataire',
+                      subtitle: 'Devis, offres, factures',
+                      icon: Icons.description_outlined,
+                    ),
+                    const SizedBox(width: 10),
+                    _kindCard(
+                      value: 'commercant',
+                      title: 'Commerçant',
+                      subtitle: 'Boutiques, stock, caisse',
+                      icon: Icons.storefront_outlined,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
                 if (_error != null) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -147,6 +173,48 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kindCard({
+    required String value,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) {
+    final selected = _profileKind == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() {
+          _profileKind = value;
+          _error = null;
+        }),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.navy : AppColors.paper,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: selected ? AppColors.navy : AppColors.line, width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 22, color: selected ? AppColors.gold : AppColors.navy),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                style: AppFonts.body(size: 13.5, weight: FontWeight.w600, color: selected ? AppColors.paper : AppColors.navy),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: AppFonts.mono(size: 10, color: selected ? AppColors.goldLight : AppColors.inkSoft),
+              ),
+            ],
           ),
         ),
       ),

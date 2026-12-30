@@ -1,6 +1,6 @@
 from rest_framework.permissions import BasePermission
 
-from .models import company_of
+from .models import Company, company_of
 
 
 class IsCompanyActive(BasePermission):
@@ -36,3 +36,29 @@ class IsCompanyActive(BasePermission):
         else:
             self.message = "Ce compte est suspendu. Contactez un administrateur."
         return False
+
+
+class IsPrestataire(BasePermission):
+    message = "Cet espace est réservé aux prestataires (devis et factures)."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_staff or user.is_superuser:
+            return True
+        company = company_of(user)
+        return company is not None and company.profile_kind == Company.ProfileKind.PRESTATAIRE
+
+
+class IsMerchant(BasePermission):
+    message = "Cet espace est réservé aux commerçants (boutiques et stock)."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_staff or user.is_superuser:
+            return True
+        company = company_of(user)
+        return company is not None and company.profile_kind == Company.ProfileKind.COMMERCANT

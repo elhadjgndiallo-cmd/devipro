@@ -25,6 +25,7 @@ class ApiService {
   final _storage = const FlutterSecureStorage();
   bool isStaff = false;
   String companyStatus = '';
+  String profileKind = 'prestataire';
   String? activeUntil;
   Map<String, dynamic>? lastMe;
   VoidCallback? onAccessRevoked;
@@ -32,6 +33,7 @@ class ApiService {
 
   bool get canUseApp => isStaff || companyStatus == 'active';
   bool get isCompanyPending => companyStatus == 'pending';
+  bool get isMerchant => profileKind == 'commercant';
 
   String get baseUrl {
     final url = _runtimeUrl.isNotEmpty ? _runtimeUrl : _definedUrl;
@@ -94,6 +96,7 @@ class ApiService {
     required String phone,
     required String password,
     required String companyName,
+    required String profileKind,
   }) async {
     final res = await http.post(
       Uri.parse('$baseUrl/auth/register/'),
@@ -104,6 +107,7 @@ class ApiService {
         'phone': phone,
         'password': password,
         'company_name': companyName,
+        'profile_kind': profileKind,
       }),
     );
     if (res.statusCode != 201) {
@@ -130,6 +134,7 @@ class ApiService {
     }
     isStaff = false;
     companyStatus = '';
+    profileKind = 'prestataire';
     activeUntil = null;
     lastMe = null;
     _accessRevokePosted = false;
@@ -151,6 +156,7 @@ class ApiService {
     }
     isStaff = false;
     companyStatus = '';
+    profileKind = 'prestataire';
     activeUntil = null;
     return null;
   }
@@ -158,6 +164,8 @@ class ApiService {
   void _applyAccess(Map<String, dynamic> data) {
     lastMe = data;
     isStaff = data['is_staff'] == true;
+    final kind = data['profile_kind']?.toString().trim() ?? '';
+    if (kind == 'commercant' || kind == 'prestataire') profileKind = kind;
     final status = data['company_status']?.toString().trim() ?? '';
     if (status.isNotEmpty) companyStatus = status;
     final until = data['active_until']?.toString().trim();
@@ -377,6 +385,55 @@ class ApiService {
 
   Future<dynamic> setCompanyRole(String id, {required bool isStaff}) =>
       _post('/companies/$id/set_role/', {'is_staff': isStaff});
+
+  String _query(Map<String, String?> params) {
+    final parts = <String>[];
+    params.forEach((key, value) {
+      if (value != null && value.isNotEmpty) {
+        parts.add('$key=${Uri.encodeQueryComponent(value)}');
+      }
+    });
+    return parts.isEmpty ? '' : '?${parts.join('&')}';
+  }
+
+  Future<List<dynamic>> shops() async => _asList(await _get('/shops/'));
+
+  Future<dynamic> createShop(Map<String, dynamic> payload) => _post('/shops/', payload);
+
+  Future<dynamic> updateShop(String id, Map<String, dynamic> payload) =>
+      _patch('/shops/$id/', payload);
+
+  Future<dynamic> selectShop(String id) => _post('/shops/$id/select/', {});
+
+  Future<List<dynamic>> shopProducts({String? shop}) async =>
+      _asList(await _get('/shops/products/${_query({'shop': shop})}'));
+
+  Future<dynamic> createProduct(Map<String, dynamic> payload) =>
+      _post('/shops/products/', payload);
+
+  Future<dynamic> updateProduct(String id, Map<String, dynamic> payload) =>
+      _patch('/shops/products/$id/', payload);
+
+  Future<List<dynamic>> stockMoves({String? shop, String? product}) async =>
+      _asList(await _get('/shops/stock-moves/${_query({'shop': shop, 'product': product})}'));
+
+  Future<dynamic> createStockMove(Map<String, dynamic> payload) =>
+      _post('/shops/stock-moves/', payload);
+
+  Future<List<dynamic>> shopSales({String? shop}) async =>
+      _asList(await _get('/shops/sales/${_query({'shop': shop})}'));
+
+  Future<dynamic> createSale(Map<String, dynamic> payload) =>
+      _post('/shops/sales/', payload);
+
+  Future<List<dynamic>> cashEntries({String? shop}) async =>
+      _asList(await _get('/shops/cash-entries/${_query({'shop': shop})}'));
+
+  Future<dynamic> createCashEntry(Map<String, dynamic> payload) =>
+      _post('/shops/cash-entries/', payload);
+
+  Future<dynamic> shopReport({String? from, String? to, String? shop}) =>
+      _get('/shops/reports/${_query({'from': from, 'to': to, 'shop': shop})}');
 }
 
 class ApiException implements Exception {

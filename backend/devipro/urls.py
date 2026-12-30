@@ -27,6 +27,7 @@ api_urlpatterns = [
     path("payments/", include("payments.urls")),
     path("support/", include("support.urls")),
     path("dashboard/", include("dashboard.urls")),
+    path("shops/", include("shops.urls")),
 ]
 
 urlpatterns = [

@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "payments",
     "support",
     "dashboard",
+    "shops",
 ]
 
 try:
@@ -97,6 +98,10 @@ if _DB_IS_MYSQL:
         "charset": "utf8mb4",
         "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
     }
+    if DEBUG:
+        from django.db.backends.mysql.base import DatabaseWrapper as _MysqlWrapper
+
+        _MysqlWrapper.check_database_version_supported = lambda self: None
 
 AUTH_USER_MODEL = "accounts.User"
 

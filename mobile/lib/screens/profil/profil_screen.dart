@@ -11,6 +11,7 @@ import '../../widgets/install_app_button.dart';
 import '../auth/login_screen.dart';
 import '../catalogue/catalogue_screen.dart';
 import '../support/user_support_screen.dart';
+import '../../services/shop_session.dart';
 import 'company_edit_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -107,6 +108,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   Future<void> _logout() async {
+    ShopSession.instance.clear();
     await ApiService.instance.logout();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -164,6 +166,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
             onTap: _pickCurrency,
             child: _settingsRow(S.t('currency'), '${AppSettings.instance.currencyLabel} →'),
           ),
+          _settingsRow(
+            S.t('profileKind'),
+            ApiService.instance.isMerchant ? S.t('kindCommercant') : S.t('kindPrestataire'),
+          ),
           InkWell(
             onTap: () async {
               final saved = await Navigator.of(context).push<bool>(
@@ -173,10 +179,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
             },
             child: _settingsRow(S.t('customizeDocs'), S.t('logoColors')),
           ),
-          InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CatalogueScreen())),
-            child: _settingsRow(S.t('catalog'), '→'),
-          ),
+          if (!ApiService.instance.isMerchant)
+            InkWell(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CatalogueScreen())),
+              child: _settingsRow(S.t('catalog'), '→'),
+            ),
           SectionLabel(S.t('account')),
           InkWell(
             onTap: () => Navigator.of(context).push(

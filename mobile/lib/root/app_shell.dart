@@ -15,7 +15,14 @@ import '../screens/clients/clients_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/devis/devis_list_screen.dart';
 import '../screens/devis/new_devis_screen.dart';
+import '../screens/merchant/cash_screen.dart';
+import '../screens/merchant/merchant_home_screen.dart';
+import '../screens/merchant/new_sale_screen.dart';
+import '../screens/merchant/reports_screen.dart';
+import '../screens/merchant/shop_dialogs.dart';
+import '../screens/merchant/stock_screen.dart';
 import '../screens/profil/profil_screen.dart';
+import '../services/shop_session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bottom_nav.dart';
 
@@ -41,6 +48,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ensureAccess();
+    if (!widget.admin && ApiService.instance.isMerchant) {
+      ShopSession.instance.load();
+    }
     _accessTimer = Timer.periodic(const Duration(minutes: 2), (_) => _ensureAccess());
   }
 
@@ -72,7 +82,56 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (widget.admin && ApiService.instance.isStaff) return _buildAdmin();
+    if (ApiService.instance.isMerchant) return _buildMerchant();
     return _buildUser();
+  }
+
+  Widget _buildMerchant() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([AppSettings.instance, ShopSession.instance]),
+      builder: (context, _) {
+        final screens = [
+          MerchantHomeScreen(key: ValueKey('mhome-$_dataTick'), onNavigateToTab: _goTo),
+          if (_opened.contains(1)) StockScreen(key: ValueKey('stock-$_dataTick')) else const SizedBox.shrink(),
+          if (_opened.contains(2)) CashScreen(key: ValueKey('cash-$_dataTick')) else const SizedBox.shrink(),
+          if (_opened.contains(3)) ReportsScreen(key: ValueKey('rep-$_dataTick')) else const SizedBox.shrink(),
+          if (_opened.contains(4))
+            ProfilScreen(onEnterAdmin: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AppShell(admin: true)),
+              );
+            })
+          else
+            const SizedBox.shrink(),
+        ];
+        final showFab = _index == 0 || _index == 1 || _index == 2;
+        return Scaffold(
+          body: SafeArea(bottom: false, child: IndexedStack(index: _index, children: screens)),
+          floatingActionButton: showFab ? DpFab(onPressed: _merchantFab) : null,
+          bottomNavigationBar: DpBottomNav(currentIndex: _index, onTap: _goTo, merchant: true),
+        );
+      },
+    );
+  }
+
+  Future<void> _merchantFab() async {
+    if (_index == 1) {
+      final saved = await showProductEditor(context);
+      if (saved && mounted) setState(() => _dataTick++);
+      return;
+    }
+    if (ShopSession.instance.shops.isEmpty) {
+      final created = await showShopEditor(context);
+      if (created != null) {
+        await ShopSession.instance.load();
+        if (mounted) setState(() => _dataTick++);
+      }
+      return;
+    }
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const NewSaleScreen()),
+    );
+    if (saved == true && mounted) setState(() => _dataTick++);
   }
 
   // ---------------- Mode utilisateur ----------------

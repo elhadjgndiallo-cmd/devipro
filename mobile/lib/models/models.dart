@@ -399,6 +399,7 @@ class CompanyAccount {
   final double revenue;
   final bool isStaff;
   final DateTime? activeUntil;
+  final String profileKind;
 
   const CompanyAccount({
     required this.id,
@@ -412,7 +413,13 @@ class CompanyAccount {
     this.revenue = 0,
     this.isStaff = false,
     this.activeUntil,
+    this.profileKind = 'prestataire',
   });
+
+  bool get isMerchant => profileKind == 'commercant';
+
+  String get profileKindLabel =>
+      isMerchant ? 'Commerçant' : 'Prestataire';
 
   factory CompanyAccount.fromJson(Map<String, dynamic> json) {
     DateTime joined = DateTime.now();
@@ -435,6 +442,7 @@ class CompanyAccount {
       revenue: double.tryParse('${json['total_revenue'] ?? 0}') ?? 0,
       isStaff: json['is_staff'] == true,
       activeUntil: until,
+      profileKind: json['profile_kind']?.toString() == 'commercant' ? 'commercant' : 'prestataire',
     );
   }
 
@@ -460,6 +468,7 @@ class CompanyAccount {
       revenue: revenue,
       isStaff: isStaff ?? this.isStaff,
       activeUntil: clearActiveUntil ? null : (activeUntil ?? this.activeUntil),
+      profileKind: profileKind,
     );
   }
 

@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from companies.models import Company
-from companies.permissions import IsCompanyActive
+from companies.permissions import IsCompanyActive, IsPrestataire
 from invoices.models import Invoice
 from quotes.models import Quote
 from support.models import SupportTicket
@@ -38,7 +38,7 @@ class MyStatsView(APIView):
     KPIs de l'ecran "Statistiques" (mode utilisateur) et du tableau de bord.
     """
 
-    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive, IsPrestataire]
 
     def get(self, request):
         company = request.user.company

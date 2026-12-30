@@ -57,6 +57,13 @@ Pour le rendre accessible depuis l'app mobile, l'utilisateur doit avoir
 | `GET/POST /api/support/` | Signalements (utilisateur crée, admin voit tout) |
 | `GET /api/dashboard/stats/` | KPIs écran Statistiques (utilisateur) |
 | `GET /api/dashboard/admin-stats/` *(admin)* | KPIs écran Admin > Tableau de bord |
+| `GET/POST /api/shops/` | Boutiques (profil commerçant) |
+| `POST /api/shops/{id}/select/` | Boutique active |
+| `GET/POST /api/shops/products/` | Produits (stock calculé, pas édité à la main) |
+| `GET/POST /api/shops/stock-moves/` | Entrées / sorties de stock |
+| `GET/POST /api/shops/sales/` | Ventes caisse |
+| `GET/POST /api/shops/cash-entries/` | Écritures de caisse |
+| `GET /api/shops/reports/` | Agrégats période (`from`, `to`, `shop`) |
 
 Toutes les routes (sauf `register`/`login`) nécessitent l'en-tête :
 `Authorization: Bearer <access_token>`.
@@ -74,6 +81,7 @@ invoices/           factures
 payments/           paiements
 support/            signalements (écran Admin > Support)
 dashboard/          endpoints de statistiques (utilisateur + admin)
+shops/              boutiques, stock, caisse, rapports (profil commerçant)
 ```
 
 ## 6. Correspondance avec la maquette

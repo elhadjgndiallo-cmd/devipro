@@ -37,6 +37,10 @@ class Company(models.Model):
         FR = "fr", "Francais"
         EN = "en", "English"
 
+    class ProfileKind(models.TextChoices):
+        PRESTATAIRE = "prestataire", "Prestataire"
+        COMMERCANT = "commercant", "Commercant"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="company"
@@ -49,6 +53,16 @@ class Company(models.Model):
     rccm_nif = models.CharField("RCCM / NIF", max_length=100, blank=True)
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.GNF)
     language = models.CharField(max_length=8, choices=Language.choices, default=Language.FR)
+    profile_kind = models.CharField(
+        max_length=16, choices=ProfileKind.choices, default=ProfileKind.PRESTATAIRE
+    )
+    selected_shop = models.ForeignKey(
+        "shops.Shop",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     active_until = models.DateField(null=True, blank=True)
     brand_color = models.CharField(max_length=7, default="#1B2A4A")

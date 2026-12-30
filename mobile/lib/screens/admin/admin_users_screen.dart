@@ -125,7 +125,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 2),
-                                Text('${c.ownerName} · ${c.quotesCount} devis', style: AppFonts.mono(size: 10)),
+                                Text(
+                                  c.isMerchant
+                                      ? '${c.ownerName} · ${c.profileKindLabel}'
+                                      : '${c.ownerName} · ${c.profileKindLabel} · ${c.quotesCount} devis',
+                                  style: AppFonts.mono(size: 10),
+                                ),
                               ],
                             ),
                           ),

@@ -20,8 +20,12 @@ class CompanySerializer(serializers.ModelSerializer):
             "rccm_nif", "currency", "language", "status", "created_at",
             "quotes_count", "total_revenue", "owner_email", "owner_name",
             "brand_color", "accent_color", "doc_shape", "active_until",
+            "profile_kind", "selected_shop",
         ]
-        read_only_fields = ["id", "status", "created_at", "logo_url", "active_until"]
+        read_only_fields = [
+            "id", "status", "created_at", "logo_url", "active_until", "profile_kind",
+            "selected_shop",
+        ]
         extra_kwargs = {
             "logo": {"required": False, "allow_null": True},
             "email": {"required": False, "allow_blank": True},
@@ -60,7 +64,7 @@ class CompanyAdminSerializer(CompanySerializer):
 
     class Meta(CompanySerializer.Meta):
         fields = CompanySerializer.Meta.fields + ["is_staff", "owner_phone"]
-        read_only_fields = ["id", "created_at", "logo_url"]
+        read_only_fields = ["id", "created_at", "logo_url", "profile_kind", "selected_shop"]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

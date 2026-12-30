@@ -1,6 +1,6 @@
 from rest_framework import permissions, viewsets
 
-from companies.permissions import IsCompanyActive
+from companies.permissions import IsCompanyActive, IsPrestataire
 
 from .models import Payment
 from .serializers import PaymentSerializer
@@ -8,7 +8,7 @@ from .serializers import PaymentSerializer
 
 class PaymentViewSet(viewsets.ModelViewSet):
     serializer_class = PaymentSerializer
-    permission_classes = [permissions.IsAuthenticated, IsCompanyActive]
+    permission_classes = [permissions.IsAuthenticated, IsCompanyActive, IsPrestataire]
 
     def get_queryset(self):
         return Payment.objects.filter(
